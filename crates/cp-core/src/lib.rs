@@ -18,6 +18,7 @@ pub mod search;
 pub mod stamp;
 pub mod thumbnail;
 pub mod token;
+pub mod tongue;
 pub mod trouble;
 pub mod typo;
 pub mod watch;

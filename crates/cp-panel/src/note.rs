@@ -58,8 +58,19 @@ pub fn end_on_panic(end: fn(&str)) {
         if spared(std::thread::current().name()) {
             return;
         }
+        let said = cp_core::note::said_in(info.payload());
+        if teardown_tls(&said) {
+            // Already leaving; aborting here only corrupts the history for whoever opens it next.
+            note("thread-local teardown raced after quit; leaving without aborting");
+            std::process::exit(0);
+        }
         end("a panic leaves the panel unsure of itself, so it ends to be started again");
     }));
+}
+
+#[must_use]
+pub fn teardown_tls(said: &str) -> bool {
+    said.contains("AccessError") || said.contains("Thread Local Storage")
 }
 
 #[cfg(test)]

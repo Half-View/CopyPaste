@@ -43,6 +43,23 @@ export component Action inherits Rectangle {
         enabled: root.awake;
         clicked => { root.pressed(); }
     }
+    if !(root.says).is-empty : Tooltip {
+        Rectangle {
+            background: Theme.apple ? #3A3A3CCC : #2A2E44;
+            border-radius: Theme.radius-badge;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 5px;
+                padding-bottom: 5px;
+                Text {
+                    text: root.says;
+                    color: #F5F5F5;
+                    font-size: Theme.fs-caption;
+                }
+            }
+        }
+    }
 }
 
 export component KindIcon inherits Icon {
@@ -220,6 +237,85 @@ component NameField inherits Rectangle {
     }
 }
 
+component RewriteField inherits Rectangle {
+    in property <string> seed;
+    property <bool> settled;
+    callback done(string);
+    callback gave-up();
+    border-radius: 5px;
+    background: Theme.tile;
+    border-width: 1px;
+    border-color: Theme.accent;
+    clip: true;
+    // same pattern as the chip strip: take the wheel here so the list does not
+    scroller := TouchArea {
+        width: parent.width;
+        height: parent.height;
+        scroll-event(event) => {
+            pane.content-y = clamp(
+                pane.content-y + event.delta-y * 1.6,
+                min(0px, parent.height - pane.content-height),
+                0px
+            );
+            return accept;
+        }
+        // interactive is off so drag still selects text; the wheel is handled above
+        pane := Flickable {
+            width: parent.width;
+            height: parent.height;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, measure.preferred-height + 12px);
+            measure := Text {
+                x: 8px;
+                width: parent.width - 16px;
+                text: field.text;
+                font-size: Theme.fs-body;
+                wrap: word-wrap;
+                visible: false;
+            }
+            field := TextInput {
+                accessible-role: AccessibleRole.text-input;
+                accessible-label: Words.rewrite-it;
+                x: 8px;
+                y: 6px;
+                width: parent.width - 16px;
+                height: max(parent.height - 12px, measure.preferred-height);
+                text: root.seed;
+                color: Theme.body;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.panel;
+                font-size: Theme.fs-body;
+                single-line: false;
+                wrap: word-wrap;
+                init => {
+                    self.focus();
+                    self.select-all();
+                }
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        root.settled = true;
+                        root.gave-up();
+                        return accept;
+                    }
+                    if event.text == Key.Return && event.modifiers.control {
+                        root.settled = true;
+                        root.done(self.text);
+                        return accept;
+                    }
+                    return reject;
+                }
+                changed has-focus => {
+                    if (!self.has-focus && !root.settled) {
+                        root.settled = true;
+                        root.gave-up();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component KeyChip inherits Rectangle {
     in property <string> keys;
     in property <string> says;
@@ -261,6 +357,9 @@ export component CardView inherits Rectangle {
     in property <bool> current;
     in property <int> naming: -1;
     property <bool> being-named: root.naming == card.id;
+    in property <int> rewriting: -1;
+    in property <string> rewrite-seed;
+    property <bool> being-rewritten: root.rewriting == card.id;
     in property <bool> open;
     in property <bool> shown-here;
     in property <bool> quiet;
@@ -272,6 +371,9 @@ export component CardView inherits Rectangle {
     callback edit(int);
     callback named(int, string);
     callback naming-dropped();
+    callback rewrite(int);
+    callback rewritten(int, string);
+    callback rewriting-dropped();
     callback pin(int, bool);
     callback remove(int);
     callback chosen(int, length, length);
@@ -408,7 +510,14 @@ export component CardView inherits Rectangle {
                         Text { text: card.alert; color: Theme.alert-ink; font-size: Theme.fs-caption; font-weight: 600; vertical-alignment: center; }
                     }
                 }
-                if card.pinned && !lit && !open : Icon {
+                if card.slot > 0 && !lit && !open : Text {
+                    text: card.slot;
+                    color: Theme.accent-dim;
+                    font-size: Theme.fs-caption;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if card.pinned && card.slot == 0 && !lit && !open : Icon {
                     source: @image-url("../assets/icons/pin.svg");
                     width: 10px;
                     height: 10px;
@@ -426,6 +535,7 @@ export component CardView inherits Rectangle {
                     alignment: center;
                     if card.can-open && !card.broken : Action { icon: @image-url("../assets/icons/external-link.svg"); says: Words.open-it; pressed => { root.open-asked(card.id); } }
                     Action { icon: @image-url("../assets/icons/pencil.svg"); says: Words.name-it; pressed => { root.edit(card.id); } }
+                    if card.can-rewrite && !card.broken : Action { icon: @image-url("../assets/icons/square-pen.svg"); says: Words.rewrite-it; pressed => { root.rewrite(card.id); } }
                     if !card.broken : Action { icon: @image-url("../assets/icons/copy.svg"); says: Words.copy-it; pressed => { root.copy(card.id); } }
                     if !card.broken : Action { icon: @image-url("../assets/icons/arrow-right-to-line.svg"); says: Words.paste-as; marked: true; pressed => { root.forms(card.id); } }
                     Action { icon: card.pinned ? @image-url("../assets/icons/pin-off.svg") : @image-url("../assets/icons/pin.svg"); says: card.pinned ? Words.unpin : Words.pin; pressed => { root.pin(card.id, !card.pinned); } }
@@ -584,7 +694,14 @@ export component CardView inherits Rectangle {
                 overflow: elide;
             }
 
-            if open && (card.face == "thumb" || card.face == "found-thumb") : Rectangle {
+            if open && being-rewritten : RewriteField {
+                height: max(95px, card.open-lines * 19px);
+                seed: root.rewrite-seed;
+                done(said) => { root.rewritten(card.id, said); }
+                gave-up => { root.rewriting-dropped(); }
+            }
+
+            if open && !being-rewritten && (card.face == "thumb" || card.face == "found-thumb") : Rectangle {
                 height: 146px;
                 border-radius: 8px;
                 clip: true;
@@ -592,7 +709,7 @@ export component CardView inherits Rectangle {
                 Image { source: card.thumb; width: parent.width; height: parent.height; image-fit: contain; }
                 if !card.has-thumb : Unpictured { width: 26px; height: 26px; }
             }
-            if open && (card.face == "thumb" || card.face == "found-thumb") : Text {
+            if open && !being-rewritten && (card.face == "thumb" || card.face == "found-thumb") : Text {
                 height: 15px;
                 text: card.media-measures != "" ? card.media-measures : card.headline;
                 color: Theme.muted;
@@ -601,7 +718,7 @@ export component CardView inherits Rectangle {
                 wrap: no-wrap;
             }
 
-            if open && (card.face == "words" || card.face == "found") : Text {
+            if open && !being-rewritten && (card.face == "words" || card.face == "found") : Text {
                 text: card.opened;
                 height: card.open-lines * 19px;
                 color: card.broken ? Theme.danger : card.blank ? Theme.muted : Theme.body;
@@ -610,7 +727,7 @@ export component CardView inherits Rectangle {
                 overflow: elide;
             }
 
-            if open && card.claims : Rectangle {
+            if open && !being-rewritten && card.claims : Rectangle {
                 height: 12px + card.claim-rows * 17px;
                 border-radius: Theme.radius-inset;
                 background: Theme.tile;
@@ -623,7 +740,7 @@ export component CardView inherits Rectangle {
                 }
             }
 
-            if open && !card.claims && (card.face == "block" || card.face == "keys" || card.face == "link") : Rectangle {
+            if open && !being-rewritten && !card.claims && (card.face == "block" || card.face == "keys" || card.face == "link") : Rectangle {
                 height: 12px + card.open-lines * 17px;
                 border-radius: Theme.radius-inset;
                 background: Theme.tile;
@@ -641,14 +758,14 @@ export component CardView inherits Rectangle {
                 }
             }
 
-            if open && card.more-said != "" : Text {
+            if open && !being-rewritten && card.more-said != "" : Text {
                 height: 15px;
                 text: card.more-said;
                 color: Theme.muted;
                 font-size: Theme.fs-meta;
             }
 
-            if open && card.face == "paint" : HorizontalLayout {
+            if open && !being-rewritten && card.face == "paint" : HorizontalLayout {
                 height: 48px;
                 spacing: 12px;
                 Rectangle {
@@ -670,11 +787,11 @@ export component CardView inherits Rectangle {
                 }
             }
 
-            if open && card.face == "file" && card.kind == "folder" : FolderBody { card: card; }
-            if open && card.face == "file" && card.kind != "folder" : PapersBody { card: card; }
-            if open && card.face == "media" : MediaBody { card: card; }
+            if open && !being-rewritten && card.face == "file" && card.kind == "folder" : FolderBody { card: card; }
+            if open && !being-rewritten && card.face == "file" && card.kind != "folder" : PapersBody { card: card; }
+            if open && !being-rewritten && card.face == "media" : MediaBody { card: card; }
 
-            if open && !card.broken : HorizontalLayout {
+            if open && !being-rewritten && !card.broken : HorizontalLayout {
                 height: 22px;
                 spacing: 6px;
                 KeyChip { keys: "⏎"; says: Words.paste-it; on: true; pressed => { root.paste(card.id); } }
@@ -829,7 +946,14 @@ export component CardView inherits Rectangle {
             }
             if card.source != "" : Text { text: "· " + card.source; color: Theme.muted; font-size: Theme.fs-meta; vertical-alignment: center; }
             if card.times != "" : Text { text: "×" + card.times; color: Theme.muted; font-size: Theme.fs-meta; vertical-alignment: center; }
-            if card.pinned : Icon { source: @image-url("../assets/icons/pin.svg"); width: 10px; height: 10px; tint: Theme.accent-dim; y: (parent.height - 10px) / 2; }
+            if card.slot > 0 : Text {
+                text: card.slot;
+                color: Theme.accent-dim;
+                font-size: Theme.fs-caption;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            if card.pinned && card.slot == 0 : Icon { source: @image-url("../assets/icons/pin.svg"); width: 10px; height: 10px; tint: Theme.accent-dim; y: (parent.height - 10px) / 2; }
             Rectangle { horizontal-stretch: 1; }
             HorizontalLayout {
                 spacing: 2px;
@@ -838,6 +962,7 @@ export component CardView inherits Rectangle {
                 animate opacity { duration: 120ms; easing: ease-out; }
                 if card.can-open && !card.broken : Action { icon: @image-url("../assets/icons/external-link.svg"); says: Words.open-it; awake: lit; pressed => { root.open-asked(card.id); } }
                 Action { icon: @image-url("../assets/icons/pencil.svg"); says: Words.name-it; awake: lit; pressed => { root.edit(card.id); } }
+                if card.can-rewrite && !card.broken : Action { icon: @image-url("../assets/icons/square-pen.svg"); says: Words.rewrite-it; awake: lit; pressed => { root.rewrite(card.id); } }
                 if !card.broken : Action { icon: @image-url("../assets/icons/copy.svg"); says: Words.copy-it; awake: lit; pressed => { root.copy(card.id); } }
                 if !card.broken : Action { icon: @image-url("../assets/icons/arrow-right-to-line.svg"); says: Words.paste-as; awake: lit; marked: true; pressed => { root.forms(card.id); } }
                 Action { icon: card.pinned ? @image-url("../assets/icons/pin-off.svg") : @image-url("../assets/icons/pin.svg"); says: card.pinned ? Words.unpin : Words.pin; awake: lit; pressed => { root.pin(card.id, !card.pinned); } }

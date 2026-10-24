@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { t } from "../locales";
-import { asProse } from "../ui/Bits";
+import { adopt, t } from "../locales";
+import { asProse, failSaid, wentWrong } from "../ui/Bits";
 
 describe("asProse", () => {
   it("closes every sentence, since loose ones read glued together", () => {
@@ -32,5 +32,21 @@ describe("asProse", () => {
     expect(said).toContain("la pegaste. El resto");
     expect(said).toContain("ya no los tiene. La 2");
     expect(said).toContain("cruza igual. El panel");
+  });
+});
+
+describe("failSaid", () => {
+  it("maps known backup failures instead of only pointing at the log", () => {
+    adopt("zh");
+    expect(failSaid("the file is not a CoPanda backup")).toBe(t("failNotBackup"));
+    expect(failSaid("database is locked")).toBe(t("failLocked"));
+    expect(wentWrong("failedIn", "the history is already being written to")).toContain(
+      t("failBusy"),
+    );
+  });
+
+  it("falls back to the log line when the reason is unknown", () => {
+    adopt("en");
+    expect(failSaid("something odd")).toBe(t("inTheLog"));
   });
 });

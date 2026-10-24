@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tauri::Emitter;
 
@@ -81,7 +82,11 @@ pub fn load_backup(
         .claim()
         .ok_or_else(|| "the history is already being written to".to_owned())?;
     let from = PathBuf::from(&path);
-    cp_store::backup::read(&from).map_err(|why| why.to_string())?;
+    if let Err(why) = cp_store::backup::read(&from) {
+        let said = why.to_string();
+        crate::note::note(&format!("the copy at {path} could not be read: {said}"));
+        return Err(said);
+    }
     crate::panel::quit(&app);
     let landed = bring(&from, at);
     if let Err(why) = crate::panel::relight(&app) {
@@ -89,21 +94,56 @@ pub fn load_backup(
             "the panel did not come back after the copy: {why}"
         ));
     }
-    let brought = landed?;
-    crate::note::note(&format!(
-        "{} items came from {path} and {} were already here",
-        brought.added, brought.already
-    ));
-    Ok(Brought {
-        added: brought.added,
-        already: brought.already,
-        refused: brought.refused,
-        from_elsewhere: brought.from_elsewhere,
-    })
+    match landed {
+        Ok(brought) => {
+            crate::note::note(&format!(
+                "{} items came from {path} and {} were already here",
+                brought.added, brought.already
+            ));
+            Ok(Brought {
+                added: brought.added,
+                already: brought.already,
+                refused: brought.refused,
+                from_elsewhere: brought.from_elsewhere,
+            })
+        }
+        Err(why) => {
+            crate::note::note(&format!("the copy could not be brought from {path}: {why}"));
+            Err(why)
+        }
+    }
+}
+
+fn open_history_after_panel() -> Result<cp_store::Store, String> {
+    let mut last = None;
+    for _ in 0..40 {
+        match crate::settings::open_history() {
+            Ok(store) => return Ok(store),
+            Err(why) if locked_history(&why) => {
+                last = Some(why);
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(why) => return Err(why),
+        }
+    }
+    Err(last.unwrap_or_else(|| "the history stayed locked".into()))
+}
+
+#[must_use]
+pub(crate) fn history_looks_locked(why: &str) -> bool {
+    let lower = why.to_ascii_lowercase();
+    lower.contains("locked")
+        || lower.contains("busy")
+        || lower.contains("disk i/o")
+        || lower.contains("disk i/o error")
+}
+
+fn locked_history(why: &str) -> bool {
+    history_looks_locked(why)
 }
 
 fn bring(from: &std::path::Path, at: i64) -> Result<cp_store::Brought, String> {
-    let store = crate::settings::open_history()?;
+    let store = open_history_after_panel()?;
     cp_store::backup::bring(from, &store, at, &|what| crate::note::note(what))
         .map_err(|why| why.to_string())
 }
@@ -148,19 +188,28 @@ pub fn bring_former(
         crate::note::note(&format!("the panel did not come back: {why}"));
     }
     let _ = app.emit("crossed", ());
-    let (brought, swept) = landed?;
-    crate::note::note(&format!(
-        "from CopyPaste 2: {} brought in, {} were already here, {} went by the kept time and {} for room",
-        brought.added, brought.already, swept.expired, swept.over_bytes
-    ));
-    Ok(Crossed {
-        added: brought.added,
-        already: brought.already,
-        refused: brought.refused,
-        without_their_picture: brought.without_their_picture,
-        swept: swept.expired as i64,
-        crowded: swept.over_bytes as i64,
-    })
+    match landed {
+        Ok((brought, swept)) => {
+            crate::note::note(&format!(
+                "from CopyPaste 2: {} brought in, {} were already here, {} went by the kept time and {} for room",
+                brought.added, brought.already, swept.expired, swept.over_bytes
+            ));
+            Ok(Crossed {
+                added: brought.added,
+                already: brought.already,
+                refused: brought.refused,
+                without_their_picture: brought.without_their_picture,
+                swept: swept.expired as i64,
+                crowded: swept.over_bytes as i64,
+            })
+        }
+        Err(why) => {
+            crate::note::note(&format!(
+                "CopyPaste 2 could not be brought over: {why}"
+            ));
+            Err(why)
+        }
+    }
 }
 
 fn crossed(
@@ -168,7 +217,7 @@ fn crossed(
     from: &std::path::Path,
     at: i64,
 ) -> Result<(cp_store::legacy::Brought, cp_store::Swept), String> {
-    let store = crate::settings::open_history()?;
+    let store = open_history_after_panel()?;
     let lifted = lift_the_limit(app)?;
     let policy = crate::settings::policy();
     let swept = |why: &str| match store.sweep(&policy, at) {

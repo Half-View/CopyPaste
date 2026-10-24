@@ -3,6 +3,7 @@ mod backup;
 mod bundle;
 mod keys;
 mod links;
+mod lock;
 mod looks;
 mod note;
 mod panel;
@@ -40,6 +41,14 @@ pub fn run() {
             settings::former,
             settings::notices,
             settings::licences,
+            lock::lock_status,
+            lock::lock_enable,
+            lock::lock_disable,
+            lock::lock_unlock,
+            lock::lock_change_unlock,
+            lock::lock_change_recovery,
+            lock::lock_idle,
+            lock::lock_seal,
             links::open_web,
             links::linkunbound_here,
             waking::waking,
@@ -69,17 +78,19 @@ pub fn run() {
         ])
         .manage(update::Installing::default())
         .manage(backup::Crossing::default())
+        .manage(lock::Vault::default())
+        .manage(lock::SessionWatch::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let fresh = settings::settle();
             let kept = settings::settings().ok();
-            let spanish = tray::spanish(kept.as_ref().and_then(|one| one.locale.as_deref()));
+            let tongue = tray::tongue(kept.as_ref().and_then(|one| one.locale.as_deref()));
             #[cfg(target_os = "macos")]
             if let Err(why) = tray::settle_menu(app.handle()) {
                 note::note(&format!("the menu kept its quit key: {why}"));
             }
-            if tray::raise(app.handle(), spanish).is_none() {
+            if tray::raise(app.handle(), tongue).is_none() {
                 tray::surface(app.handle());
             }
             waking::settle();
@@ -90,6 +101,7 @@ pub fn run() {
             keys::raise(app.handle(), &kept.unwrap_or_else(keys::unread));
             welcome::raise(app.handle(), fresh);
             update::keep_looking();
+            lock::watch_os_lock(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -125,7 +137,7 @@ fn trouble(app: tauri::AppHandle) -> Option<&'static str> {
 
 #[tauri::command]
 fn relabel(app: tauri::AppHandle, locale: Option<String>) {
-    let spanish = tray::spanish(locale.as_deref());
-    tray::reword(&app, spanish);
-    tray::reword_tip(&app, spanish);
+    let tongue = tray::tongue(locale.as_deref());
+    tray::reword(&app, tongue);
+    tray::reword_tip(&app, tongue);
 }

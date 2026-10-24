@@ -56,7 +56,7 @@ describe("when the backend says no", () => {
     );
     const who = userEvent.setup();
     render(<App />);
-    await who.click(screen.getByRole("button", { name: "Atajos de teclado" }));
+    await who.click(await screen.findByRole("button", { name: "Atajos de teclado" }));
     expect(await screen.findByText("Atajo del panel")).toBeDefined();
     expect(screen.queryByText(/Otro programa ya usa/)).toBeNull();
   });
@@ -72,7 +72,7 @@ describe("when the backend says no", () => {
     );
     const who = userEvent.setup();
     render(<App />);
-    await who.click(screen.getByRole("button", { name: "Atajos de teclado" }));
+    await who.click(await screen.findByRole("button", { name: "Atajos de teclado" }));
     expect(await screen.findByText(/Otro programa ya usa esa combinación/)).toBeDefined();
     expect(screen.queryByText(/Estas están libres/)).toBeNull();
   });

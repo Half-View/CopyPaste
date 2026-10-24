@@ -7,7 +7,7 @@ use crate::note::note;
 use crate::opening::Reached;
 use crate::reaching::reach_for;
 use crate::showing::{NEXT_FRAME, appear, leave_when_left, vanish};
-use crate::view::{chips_of, compact, count_text, empty_of, harvest, label_of, sweeten};
+use crate::view::{chips_of, compact, count_text, empty_of, footer_of, harvest, label_of, sweeten};
 use crate::{Chip, FormRow, Options, Panel};
 use cp_core::kind::Kind;
 use cp_store::{Clock, Filter, Store};
@@ -49,10 +49,14 @@ struct State {
     leaving: slint::Timer,
     pointing: slint::Timer,
     arming: slint::Timer,
+    idling: slint::Timer,
+    session: Option<here::SessionListening>,
+    last_touch: Instant,
     last_refresh: Duration,
     kept: crate::kept::Shelf,
     generation: Arc<AtomicU64>,
     counter: mpsc::Sender<Request>,
+    counter_thread: Option<std::thread::JoinHandle<()>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -73,7 +77,7 @@ impl App {
     pub fn start(store: Store, options: Options) -> Result<(Panel, Self), slint::PlatformError> {
         let panel = Panel::new()?;
         let kept = crate::kept::read();
-        crate::say::adopt_english(kept.english);
+        crate::say::adopt(kept.tongue);
         crate::view::dress_words(&panel);
         let theme = panel.global::<crate::Theme>();
         let metrics = Metrics {
@@ -92,8 +96,10 @@ impl App {
             line: theme.get_line(),
             shut_lines: kept.look.density.shut_lines(),
         };
+        let start_locked = options.start_locked;
         let generation = Arc::new(AtomicU64::new(0));
-        let counter = spawn_counter(options.db.clone(), panel.as_weak(), generation.clone());
+        let (counter, counter_thread) =
+            spawn_counter(options.db.clone(), panel.as_weak(), generation.clone());
         let state = Rc::new(RefCell::new(State {
             store: Rc::new(store),
             engine: None,
@@ -101,7 +107,7 @@ impl App {
             ahead: Arc::new(AtomicIsize::new(0)),
             query: String::new(),
             tags: Vec::new(),
-            pinned: false,
+            pinned: kept.pinned_only,
             keeping: false,
             ways: std::collections::HashMap::new(),
             rows: None,
@@ -112,10 +118,14 @@ impl App {
             leaving: slint::Timer::default(),
             pointing: slint::Timer::default(),
             arming: slint::Timer::default(),
+            idling: slint::Timer::default(),
+            session: None,
+            last_touch: Instant::now(),
             last_refresh: Duration::ZERO,
             kept: crate::kept::Shelf::new(kept),
             generation,
             counter,
+            counter_thread,
         }));
         let app = Self {
             ui: panel.as_weak(),
@@ -124,19 +134,56 @@ impl App {
         app.wire(&panel);
         app.wire_quick(&panel);
         dress_theme(panel.global::<crate::Theme>(), kept);
+        if start_locked {
+            panel.set_vault_locked(true);
+        }
         refresh(&panel, &app.state);
         Ok((panel, app))
     }
 
     pub fn close(&self) {
-        let dressing = self.state.borrow().dressing.clone();
+        crate::showing::dispose_curtain();
+        let (dressing, engine, counter_thread, store) = {
+            let mut state = self.state.borrow_mut();
+            state.typing.stop();
+            state.leaving.stop();
+            state.pointing.stop();
+            state.arming.stop();
+            state.idling.stop();
+            state.session = None;
+            state.rows = None;
+            // Closing the sender ends the counter thread so it drops its own Store.
+            let (dead, _) = mpsc::channel();
+            drop(std::mem::replace(&mut state.counter, dead));
+            let store = match Store::in_memory() {
+                Ok(empty) => Some(std::mem::replace(&mut state.store, Rc::new(empty))),
+                Err(why) => {
+                    note(&format!(
+                        "the history could not be put down with an empty stand-in: {why}"
+                    ));
+                    None
+                }
+            };
+            (
+                state.dressing.take(),
+                state.engine.take(),
+                state.counter_thread.take(),
+                store,
+            )
+        };
         if let Some(dressing) = dressing {
             dressing.put_back();
         }
-        let engine = self.state.borrow().engine.clone();
         if let Some(engine) = engine {
             engine.close();
         }
+        if let Some(thread) = counter_thread
+            && !cp_core::closing::join_soon(thread)
+        {
+            note("the counter thread would not stop and was left behind");
+        }
+        // Drop last after watchers/counter so WAL is released before the next process opens it.
+        drop(store);
     }
 
     pub fn run(&self, panel: &Panel) -> Result<(), slint::PlatformError> {
@@ -152,6 +199,8 @@ impl App {
         if !self.state.borrow().options.measure {
             self.keep_watch(panel.as_weak());
         }
+        self.watch_idle(panel);
+        self.watch_session(panel);
         if let Some(dir) = self.state.borrow().options.signals.clone() {
             crate::orders::watch_signals(panel.as_weak(), dir, self.state.borrow().kept.clone());
         }
@@ -322,6 +371,28 @@ impl App {
                 crate::showing::nudge(&ui, dx, dy);
             }
         });
+        panel.on_resize_began(|| {
+            crate::showing::set_sizing(true);
+        });
+        let ui = self.ui.clone();
+        let state = self.state.clone();
+        panel.on_resize_ended(move || {
+            crate::showing::set_sizing(false);
+            if let Some(ui) = ui.upgrade() {
+                crate::showing::remember_size(&ui);
+                let theme = ui.global::<crate::Theme>();
+                let mut kept = state.borrow().kept.get();
+                kept.panel_width = theme.get_width();
+                kept.panel_height = theme.get_height();
+                state.borrow().kept.set(kept);
+            }
+        });
+        let ui = self.ui.clone();
+        panel.on_resize_to(move |width, height| {
+            if let Some(ui) = ui.upgrade() {
+                crate::showing::resize_to(&ui, width, height);
+            }
+        });
     }
 
     fn wire_quick(&self, panel: &Panel) {
@@ -402,6 +473,7 @@ impl App {
                 state.tags.clear();
                 state.pinned = false;
             }
+            state.borrow().kept.remember_pinned(false);
             if let Some(ui) = ui.upgrade() {
                 ui.set_query(Default::default());
                 blink(&ui);
@@ -431,6 +503,8 @@ impl App {
                 let mut state = state.borrow_mut();
                 state.pinned = !state.pinned;
             }
+            let now = state.borrow().pinned;
+            state.borrow().kept.remember_pinned(now);
             if let Some(ui) = ui.upgrade() {
                 ui.set_pinned_on(state.borrow().pinned);
                 blink(&ui);
@@ -466,17 +540,7 @@ impl App {
             blink(&ui);
             refresh(&ui, &state);
         });
-        let ui = self.ui.clone();
-        let state = self.state.clone();
-        panel.on_pin(move |id, on| {
-            let now = now_ms();
-            if let Err(why) = state.borrow().store.set_pinned(i64::from(id), on, now) {
-                note(&format!("{id} could not be pinned: {why}"));
-            }
-            if let Some(ui) = ui.upgrade() {
-                keeping_place(&ui, &state);
-            }
-        });
+        wire_pins(panel, self.ui.clone(), self.state.clone());
         let ui = self.ui.clone();
         let state = self.state.clone();
         panel.on_remove(move |id| {
@@ -490,19 +554,43 @@ impl App {
         let ui = self.ui.clone();
         let state = self.state.clone();
         panel.on_paste(move |id| {
-            let (store, engine, towards) = aimed(&state);
-            let handed = hand_over(&store, engine.as_deref(), i64::from(id), towards);
             if let Some(ui) = ui.upgrade() {
-                if handed {
-                    deliver(&ui, &state);
-                } else {
-                    complain(&ui, busy());
+                if ui.get_vault_locked() {
+                    return;
                 }
+                paste_id(&ui, &state, i64::from(id));
             }
         });
         let ui = self.ui.clone();
         let state = self.state.clone();
+        panel.on_pin_hotkey(move |slot| {
+            if !(1..=9).contains(&slot) {
+                return;
+            }
+            let Some(ui) = ui.upgrade() else {
+                return;
+            };
+            if ui.get_vault_locked() {
+                return;
+            }
+            let index = (slot as usize) - 1;
+            let store = state.borrow().store.clone();
+            let id = match store.nth_pinned(index) {
+                Ok(Some(id)) => id,
+                Ok(None) => return,
+                Err(why) => {
+                    note(&format!("pinned slot {slot} could not be read: {why}"));
+                    return;
+                }
+            };
+            paste_id(&ui, &state, id);
+        });
+        let ui = self.ui.clone();
+        let state = self.state.clone();
         panel.on_copy(move |id| {
+            if ui.upgrade().is_some_and(|ui| ui.get_vault_locked()) {
+                return;
+            }
             let (store, engine) = {
                 let state = state.borrow();
                 (state.store.clone(), state.engine.clone())
@@ -511,7 +599,7 @@ impl App {
             if let Some(ui) = ui.upgrade() {
                 if handed {
                     following(&ui, &state, i64::from(id));
-                    complain(&ui, crate::say::pick("copiado", "copied"));
+                    complain(&ui, crate::say::pick("copiado", "copied", "已复制"));
                 } else {
                     complain(&ui, busy());
                 }
@@ -566,7 +654,11 @@ impl App {
                 ui.set_sheet_subject(slint::format!("{} · {}", card.title, card.source));
                 ui.set_sheet_kind(card.kind.clone());
             }
-            open_sheet(&ui, crate::say::pick("PEGAR COMO", "PASTE AS"), rows);
+            open_sheet(
+                &ui,
+                crate::say::pick("PEGAR COMO", "PASTE AS", "粘贴为"),
+                rows,
+            );
             arm_sheet(&state, &ui);
         });
         let ui = self.ui.clone();
@@ -593,7 +685,7 @@ impl App {
             ui.set_sheet_subject(Default::default());
             open_sheet(
                 &ui,
-                crate::say::pick("FILTRAR POR TIPO", "FILTER BY KIND"),
+                crate::say::pick("FILTRAR POR TIPO", "FILTER BY KIND", "按类型筛选"),
                 rows,
             );
             arm_sheet(&state, &ui);
@@ -622,6 +714,7 @@ impl App {
         let ui = self.ui.clone();
         let state = self.state.clone();
         panel.on_reopened(move || {
+            touch(&state);
             if let Some(ui) = ui.upgrade() {
                 keeping_place(&ui, &state);
             }
@@ -629,14 +722,16 @@ impl App {
         let ui = self.ui.clone();
         let state = self.state.clone();
         panel.on_fresh_start(move || {
+            let pinned = state.borrow().kept.get().pinned_only;
             {
                 let mut state = state.borrow_mut();
                 state.query.clear();
                 state.tags.clear();
-                state.pinned = false;
+                state.pinned = pinned;
             }
             if let Some(ui) = ui.upgrade() {
                 ui.set_query(Default::default());
+                ui.set_pinned_on(pinned);
                 ui.set_sheet_open(false);
                 ui.set_chips_scroll(0.0);
                 let kept = state.borrow().kept.get();
@@ -677,6 +772,9 @@ impl App {
         let ui = self.ui.clone();
         let state = self.state.clone();
         panel.on_paste_as(move |id, key| {
+            if ui.upgrade().is_some_and(|ui| ui.get_vault_locked()) {
+                return;
+            }
             let (store, engine, towards) = aimed(&state);
             let done = paste_as(
                 &store,
@@ -699,9 +797,176 @@ impl App {
                 step_aside(&ui, &state, Leaving::Back);
             }
         });
+        let (ui, state) = (self.ui.clone(), self.state.clone());
+        panel.on_vault_unlock(move || {
+            let Some(ui) = ui.upgrade() else {
+                return;
+            };
+            if ui.get_vault_busy() {
+                return;
+            }
+            let password = ui.get_vault_secret().to_string();
+            let dir = state
+                .borrow()
+                .options
+                .db
+                .parent()
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| state.borrow().options.db.clone());
+            touch(&state);
+            ui.set_vault_busy(true);
+            ui.set_vault_trouble(Default::default());
+            let weak = ui.as_weak();
+            std::thread::spawn(move || {
+                let ok = crate::vault::verify(&dir, &password);
+                let _ = weak.upgrade_in_event_loop(move |ui| {
+                    ui.set_vault_busy(false);
+                    match ok {
+                        Ok(()) => {
+                            cp_lock::clear_sealed(&dir);
+                            let _ = cp_lock::leave_session(&dir);
+                            ui.set_vault_trouble(Default::default());
+                            ui.set_vault_secret(Default::default());
+                            ui.set_vault_recover(false);
+                            ui.set_vault_locked(false);
+                            ui.invoke_focus_search();
+                        }
+                        Err(_) => {
+                            ui.set_vault_trouble(
+                                ui.global::<crate::Words>().get_unlock_bad(),
+                            );
+                            ui.set_vault_secret(Default::default());
+                        }
+                    }
+                });
+            });
+        });
+        let (ui, state) = (self.ui.clone(), self.state.clone());
+        panel.on_vault_turn_off(move || {
+            let Some(ui) = ui.upgrade() else {
+                return;
+            };
+            if ui.get_vault_busy() {
+                return;
+            }
+            let password = ui.get_vault_secret().to_string();
+            let dir = state
+                .borrow()
+                .options
+                .db
+                .parent()
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| state.borrow().options.db.clone());
+            touch(&state);
+            ui.set_vault_busy(true);
+            ui.set_vault_trouble(Default::default());
+            let weak = ui.as_weak();
+            std::thread::spawn(move || {
+                let ok = crate::vault::turn_off(&dir, &password);
+                let _ = weak.upgrade_in_event_loop(move |ui| {
+                    ui.set_vault_busy(false);
+                    match ok {
+                        Ok(()) => {
+                            ui.set_vault_trouble(Default::default());
+                            ui.set_vault_secret(Default::default());
+                            ui.set_vault_recover(false);
+                            ui.set_vault_locked(false);
+                            ui.invoke_focus_search();
+                        }
+                        Err(_) => {
+                            ui.set_vault_trouble(
+                                ui.global::<crate::Words>().get_unlock_bad(),
+                            );
+                            ui.set_vault_secret(Default::default());
+                        }
+                    }
+                });
+            });
+        });
+        let (ui, state) = (self.ui.clone(), self.state.clone());
+        panel.on_vault_gave_up(move || {
+            if let Some(ui) = ui.upgrade() {
+                if ui.get_vault_busy() {
+                    return;
+                }
+                ui.set_vault_secret(Default::default());
+                ui.set_vault_trouble(Default::default());
+                ui.set_vault_recover(false);
+                step_aside(&ui, &state, Leaving::Back);
+            }
+        });
         self.wire_opening(panel);
         self.wire_dragging(panel);
         self.wire_naming(panel);
+        self.wire_rewrite(panel);
+    }
+
+    fn watch_idle(&self, panel: &Panel) {
+        if self.state.borrow().options.idle_minutes == 0 {
+            return;
+        }
+        let state = self.state.clone();
+        let weak = panel.as_weak();
+        self.state.borrow().idling.start(
+            slint::TimerMode::Repeated,
+            Duration::from_secs(2),
+            move || {
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
+                if ui.get_vault_locked() {
+                    return;
+                }
+                let dir = state
+                    .borrow()
+                    .options
+                    .db
+                    .parent()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| state.borrow().options.db.clone());
+                let minutes = match cp_lock::try_read(&cp_lock::at(&dir)) {
+                    Ok(Some(bag)) => {
+                        let minutes = bag.idle_minutes;
+                        state.borrow_mut().options.idle_minutes = minutes;
+                        minutes
+                    }
+                    Ok(None) => return,
+                    Err(_) => state.borrow().options.idle_minutes,
+                };
+                if minutes == 0 {
+                    return;
+                }
+                let limit = Duration::from_secs(u64::from(minutes) * 60);
+                let age = idle_for(here::input_idle(), state.borrow().last_touch.elapsed());
+                let sealed = cp_lock::is_sealed(&dir);
+                if !sealed && !here::session_locked() && age < limit {
+                    return;
+                }
+                seal_vault(&ui, &dir);
+            },
+        );
+    }
+
+    fn watch_session(&self, panel: &Panel) {
+        if self.state.borrow().options.idle_minutes == 0 {
+            return;
+        }
+        let dir = self
+            .state
+            .borrow()
+            .options
+            .db
+            .parent()
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| self.state.borrow().options.db.clone());
+        let weak = panel.as_weak();
+        let listening = here::on_session_lock(move || {
+            let dir = dir.clone();
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                seal_vault(&ui, &dir);
+            });
+        });
+        self.state.borrow_mut().session = listening;
     }
 
     fn wire_opening(&self, panel: &Panel) {
@@ -803,6 +1068,43 @@ impl App {
         });
     }
 
+    fn wire_rewrite(&self, panel: &Panel) {
+        let ask = self.ui.clone();
+        let ask_state = self.state.clone();
+        panel.on_rewrite(move |id| {
+            let Some(ui) = ask.upgrade() else {
+                return;
+            };
+            let store = ask_state.borrow().store.clone();
+            let Some(text) = text_to_rewrite(&store, i64::from(id)) else {
+                complain(&ui, crate::excuse::cannot_rewrite());
+                return;
+            };
+            room_for_rewrite(&ui, id);
+            ui.set_naming(-1);
+            ui.set_rewrite_seed(text.into());
+            ui.set_opened(true);
+            ui.set_rewriting(id);
+        });
+        let ui = self.ui.clone();
+        let state = self.state.clone();
+        panel.on_rewritten(move |id, said| {
+            let store = state.borrow().store.clone();
+            let kept = store.update_text(i64::from(id), said.as_str(), now_ms());
+            if let Some(ui) = ui.upgrade() {
+                ui.set_rewriting(-1);
+                match kept {
+                    Ok(()) => following(&ui, &state, i64::from(id)),
+                    Err(why) => {
+                        note(&format!("{id} could not be rewritten: {why}"));
+                        complain(&ui, crate::excuse::cannot_rewrite());
+                        keeping_place(&ui, &state);
+                    }
+                }
+            }
+        });
+    }
+
     fn refresh(&self) {
         if let Some(panel) = self.ui.upgrade() {
             refresh(&panel, &self.state);
@@ -840,6 +1142,7 @@ fn back_to_the_newest(ui: &Panel, state: &Rc<RefCell<State>>) {
     state.borrow().pointing.stop();
     ui.set_hovered(-1);
     ui.set_opened(false);
+    ui.set_rewriting(-1);
     ui.set_current(if ui.get_cards().row_count() > 0 {
         0
     } else {
@@ -848,19 +1151,81 @@ fn back_to_the_newest(ui: &Panel, state: &Rc<RefCell<State>>) {
     ui.invoke_to_the_top();
 }
 
+fn wire_pins(panel: &Panel, ui: slint::Weak<Panel>, state: Rc<RefCell<State>>) {
+    let pin_ui = ui.clone();
+    let pin_state = state.clone();
+    panel.on_pin(move |id, on| {
+        let now = now_ms();
+        if let Err(why) = pin_state.borrow().store.set_pinned(i64::from(id), on, now) {
+            note(&format!("{id} could not be pinned: {why}"));
+        }
+        if let Some(ui) = pin_ui.upgrade() {
+            keeping_place(&ui, &pin_state);
+        }
+    });
+    panel.on_shift_pinned(move |id, toward| {
+        let toward = match toward {
+            ..0 => cp_store::PinMove::Up,
+            _ => cp_store::PinMove::Down,
+        };
+        let store = state.borrow().store.clone();
+        match store.move_pinned(i64::from(id), toward, now_ms()) {
+            Ok(false) => {}
+            Ok(true) => {
+                if let Some(ui) = ui.upgrade() {
+                    following(&ui, &state, i64::from(id));
+                }
+            }
+            Err(why) => note(&format!("{id} could not be moved: {why}")),
+        }
+    });
+}
+
+fn text_to_rewrite(store: &Store, id: i64) -> Option<String> {
+    let item = store.item(id).ok().flatten()?;
+    if !crate::view::can_rewrite(item.kind) {
+        return None;
+    }
+    here::content_of(&item, None)
+        .text
+        .map(|said| said.into_owned())
+}
+
+fn room_for_rewrite(ui: &Panel, id: i32) {
+    let cards = ui.get_cards();
+    let floor = crate::face::open_px(6.0 * crate::face::LINE);
+    for at in 0..cards.row_count() {
+        let Some(mut card) = cards.row_data(at) else {
+            continue;
+        };
+        if card.id != id {
+            continue;
+        }
+        if card.open_px < floor {
+            card.open_px = floor;
+            card.open_lines = card.open_lines.max(6);
+            cards.set_row_data(at, card);
+        }
+        break;
+    }
+}
+
 fn following(ui: &Panel, state: &Rc<RefCell<State>>, id: i64) {
-    refresh(ui, state);
-    let Some(at) = state
-        .borrow()
-        .rows
-        .as_ref()
-        .and_then(|rows| rows.index_of(id))
-        .and_then(|at| i32::try_from(at).ok())
-    else {
-        return;
-    };
-    ui.set_current(at);
-    ui.invoke_moved(at);
+    let was = ui.get_current();
+    ui.set_gliding(false);
+    ui.set_hovered(-1);
+    ui.set_pointer_hidden(true);
+    refresh_to(ui, state, Some(id), was);
+    let later = ui.as_weak();
+    slint::Timer::single_shot(NEXT_FRAME, move || {
+        let Some(ui) = later.upgrade() else {
+            return;
+        };
+        let at = ui.get_current();
+        if at >= 0 {
+            ui.invoke_moved(at);
+        }
+    });
 }
 
 fn keeping_place(ui: &Panel, state: &Rc<RefCell<State>>) {
@@ -875,7 +1240,29 @@ fn keeping_place(ui: &Panel, state: &Rc<RefCell<State>>) {
     ui.invoke_moved(back);
 }
 
+fn landing_of(rows: &Rows, follow: Option<i64>, was: i32) -> i32 {
+    let loaded = rows.loaded();
+    if loaded == 0 {
+        return -1;
+    }
+    if let Some(at) = follow
+        .and_then(|id| rows.index_of(id))
+        .and_then(|at| i32::try_from(at).ok())
+    {
+        return at;
+    }
+    if follow.is_none() {
+        return 0;
+    }
+    let last = i32::try_from(loaded.saturating_sub(1)).unwrap_or(0);
+    was.clamp(0, last)
+}
+
 fn refresh(ui: &Panel, state: &Rc<RefCell<State>>) {
+    refresh_to(ui, state, None, 0);
+}
+
+fn refresh_to(ui: &Panel, state: &Rc<RefCell<State>>, follow: Option<i64>, was: i32) {
     let started = Instant::now();
     ui.set_sheet_open(false);
     let now = now_ms();
@@ -897,7 +1284,7 @@ fn refresh(ui: &Panel, state: &Rc<RefCell<State>>) {
     ui.set_way_said(if crate::ways::ways_of(layout).is_empty() {
         Default::default()
     } else {
-        crate::ways::label_of(here, crate::say::in_english()).into()
+        crate::ways::label_of(here, crate::say::tongue()).into()
     });
     ui.set_layout(layout.as_str().into());
     let mut kinds = filter.kinds.clone();
@@ -914,9 +1301,15 @@ fn refresh(ui: &Panel, state: &Rc<RefCell<State>>) {
         Some(crate::model::by_the_quarter(here::utc_offset_at)),
     );
     ui.set_opened(false);
+    ui.set_rewriting(-1);
     {
         let state = state.borrow();
         ui.set_filtered(!state.query.trim().is_empty() || !state.tags.is_empty() || state.pinned);
+        ui.set_pinned_on(state.pinned);
+        ui.global::<crate::Words>().set_footer(
+            footer_of(state.pinned && state.query.trim().is_empty() && state.tags.is_empty())
+                .into(),
+        );
         ui.set_tags(ModelRc::from(Rc::new(slint::VecModel::from(tags_of(
             &state,
         )))));
@@ -929,8 +1322,11 @@ fn refresh(ui: &Panel, state: &Rc<RefCell<State>>) {
         ui.set_empty_title(title.into());
         ui.set_empty_hint(hint.into());
     }
-    ui.set_current(if rows.loaded() > 0 { 0 } else { -1 });
-    ui.set_scroll_y(0.0);
+    let at = landing_of(&rows, follow, was);
+    ui.set_current(at);
+    if follow.is_none() {
+        ui.set_scroll_y(0.0);
+    }
     ui.set_cards(ModelRc::from(rows.clone()));
     ui.set_grid_lines(ModelRc::from(crate::paired::Paired::over(rows.clone())));
     let mut state = state.borrow_mut();
@@ -956,7 +1352,7 @@ fn spawn_counter(
     db: std::path::PathBuf,
     ui: slint::Weak<Panel>,
     generation: Arc<AtomicU64>,
-) -> mpsc::Sender<Request> {
+) -> (mpsc::Sender<Request>, Option<std::thread::JoinHandle<()>>) {
     let (tx, rx) = mpsc::channel::<Request>();
     let spawned = std::thread::Builder::new()
         .name(crate::note::COUNTER.to_owned())
@@ -1004,10 +1400,13 @@ fn spawn_counter(
                 });
             }
         });
-    if let Err(why) = spawned {
-        note(&format!("nobody counts what the history holds: {why}"));
+    match spawned {
+        Ok(thread) => (tx, Some(thread)),
+        Err(why) => {
+            note(&format!("nobody counts what the history holds: {why}"));
+            (tx, None)
+        }
     }
-    tx
 }
 
 fn written_filter(state: &State) -> Filter {
@@ -1068,7 +1467,7 @@ fn ask_ways(ui: &Panel, state: &Rc<RefCell<State>>) {
     if ways.is_empty() {
         return;
     }
-    let english = crate::say::in_english();
+    let english = crate::say::tongue();
     let here = crate::ways::chosen(layout, &way);
     let rows: Vec<FormRow> = ways
         .iter()
@@ -1076,7 +1475,7 @@ fn ask_ways(ui: &Panel, state: &Rc<RefCell<State>>) {
             key: one.key.into(),
             label: crate::ways::label_of(*one, english).into(),
             preview: if one.key == here.key {
-                crate::say::pick("ahora", "now").into()
+                crate::say::pick("ahora", "now", "当前").into()
             } else {
                 Default::default()
             },
@@ -1088,7 +1487,7 @@ fn ask_ways(ui: &Panel, state: &Rc<RefCell<State>>) {
     ui.set_sheet_subject(Default::default());
     open_sheet(
         ui,
-        crate::say::pick("CÓMO MOSTRARLO", "HOW TO SHOW IT"),
+        crate::say::pick("CÓMO MOSTRARLO", "HOW TO SHOW IT", "显示方式"),
         rows,
     );
     ui.set_sheet_narrow(true);
@@ -1132,6 +1531,16 @@ fn aimed(state: &Rc<RefCell<State>>) -> Aimed {
     (state.store.clone(), state.engine.clone(), towards)
 }
 
+fn paste_id(ui: &Panel, state: &Rc<RefCell<State>>, id: i64) {
+    let (store, engine, towards) = aimed(state);
+    let handed = hand_over(&store, engine.as_deref(), id, towards);
+    if handed {
+        deliver(ui, state);
+    } else {
+        complain(ui, busy());
+    }
+}
+
 fn open_sheet(ui: &Panel, title: &str, rows: Vec<FormRow>) {
     ui.set_sheet_narrow(false);
     ui.set_sheet_at(ui.get_scroll_y());
@@ -1160,11 +1569,13 @@ pub fn busy() -> &'static str {
         return crate::say::pick(
             "una app dejó de responder con lo copiado; reinicia CoPanda",
             "an app stopped answering about what it copied; restart CoPanda",
+            "有应用在提供复制内容时停止响应；请重启 CoPanda",
         );
     }
     crate::say::pick(
         "no se pudo pegar: el portapapeles está ocupado",
         "could not paste: the clipboard is busy",
+        "无法粘贴：剪贴板正忙",
     )
 }
 fn complain(ui: &Panel, said: &str) {
@@ -1223,7 +1634,7 @@ fn deliver(ui: &Panel, state: &Rc<RefCell<State>>) {
                         Ordering::Relaxed,
                         Ordering::Relaxed,
                     );
-                    let said = crate::excuse::why_not(why, crate::say::in_english());
+                    let said = crate::excuse::why_not(why, crate::say::tongue());
                     note(&format!(
                         "it stays on the clipboard, unpasted: {why:?}: {said}"
                     ));
@@ -1254,6 +1665,34 @@ pub fn forward(panel: &Panel) {
     }
 }
 
+/// Lock the panel UI now (idle timeout or OS session lock).
+fn seal_vault(ui: &Panel, dir: &std::path::Path) {
+    if ui.get_vault_locked() {
+        return;
+    }
+    match cp_lock::try_read(&cp_lock::at(dir)) {
+        Ok(Some(_)) => {}
+        _ => return,
+    }
+    cp_lock::mark_sealed(dir);
+    ui.set_vault_secret(Default::default());
+    ui.set_vault_trouble(Default::default());
+    ui.set_vault_recover(false);
+    ui.set_vault_busy(false);
+    ui.set_vault_locked(true);
+    ui.invoke_focus_search();
+}
+
+/// Fallback clock when the OS does not report last-input age.
+fn touch(state: &Rc<RefCell<State>>) {
+    state.borrow_mut().last_touch = Instant::now();
+}
+
+/// Prefer system last-input age; fall back to panel last_touch when unknown.
+fn idle_for(system: Option<Duration>, panel: Duration) -> Duration {
+    system.unwrap_or(panel)
+}
+
 pub fn dress_theme(theme: crate::Theme<'_>, kept: crate::kept::Kept) {
     let (light, look) = (kept.light(here::system_is_light()), kept.look);
     theme.set_light(light);
@@ -1267,12 +1706,14 @@ pub fn dress_theme(theme: crate::Theme<'_>, kept: crate::kept::Kept) {
     theme.set_font(look.font.into());
     theme.set_mono_font(look.mono.into());
     theme.set_zoom(look.size.zoom());
+    theme.set_width(kept.panel_width);
+    theme.set_height(kept.panel_height);
 }
 
 fn newer_line() -> String {
     here::data_dir()
         .and_then(|dir| crate::newer::waiting_in(&dir, env!("CARGO_PKG_VERSION")))
-        .map(|version| crate::newer::line_of(&version, crate::say::in_english()))
+        .map(|version| crate::newer::line_of(&version, crate::say::tongue()))
         .unwrap_or_default()
 }
 
@@ -1298,6 +1739,9 @@ fn watch_leaving(ui: &Panel, state: &Rc<RefCell<State>>) {
                 state.borrow().leaving.stop();
                 return;
             }
+            if crate::showing::sizing() {
+                return;
+            }
             match here::ours_up_front() {
                 Some(true) => {
                     was_ours = true;
@@ -1312,3 +1756,7 @@ fn watch_leaving(ui: &Panel, state: &Rc<RefCell<State>>) {
             }
         });
 }
+
+#[cfg(test)]
+#[path = "app_test.rs"]
+mod tests;

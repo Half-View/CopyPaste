@@ -79,13 +79,13 @@ pub fn badge_of(claims: Option<&Claims>) -> &'static str {
 
 pub fn alert_of(row: &Listed, claims: Option<&Claims>, now: i64) -> &'static str {
     if row.broken_since.is_some() {
-        return crate::say::pick("No encontrado", "Not found");
+        return crate::say::pick("No encontrado", "Not found", "未找到");
     }
     let stale = claims
         .and_then(|claims| claims.expired_by(now / 1_000))
         .unwrap_or(false);
     if stale {
-        crate::say::pick("CADUCADO", "EXPIRED")
+        crate::say::pick("CADUCADO", "EXPIRED", "已过期")
     } else {
         ""
     }
@@ -101,7 +101,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
     let kind = row.kind.map(Kind::as_str).unwrap_or("text");
     let claims = claims_in(row);
     let token = (row.kind == Some(Kind::Token))
-        .then(|| crate::token::said_of(&row.preview, now, crate::say::in_english()))
+        .then(|| crate::token::said_of(&row.preview, now, crate::say::tongue()))
         .flatten()
         .unwrap_or_default();
     let (clock, measures) = crate::media::said_in(meta);
@@ -113,7 +113,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
         .then(|| crate::papers::papers_of(&row.preview))
         .flatten();
     let shape = (row.kind == Some(Kind::Json))
-        .then(|| crate::shape::said_of(&row.preview, crate::say::in_english()))
+        .then(|| crate::shape::said_of(&row.preview, crate::say::tongue()))
         .flatten()
         .unwrap_or_else(|| crate::shape::Said {
             root: String::new(),
@@ -148,14 +148,14 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
     let mixed_aside = match row.kind {
         Some(Kind::Json) => shape.counted.clone(),
         Some(Kind::Token) => crate::face::aside_said(&[&token.who, &token.life]),
-        Some(Kind::Folder) => crate::folder::said_in(meta, crate::say::in_english()),
+        Some(Kind::Folder) => crate::folder::said_in(meta, crate::say::tongue()),
         _ => String::new(),
     };
     let lines_said = match row.kind {
         Some(Kind::Text | Kind::Code) | None => crate::face::lines_said(
             row.preview.lines().count(),
             face.lines(),
-            crate::say::in_english(),
+            crate::say::tongue(),
         ),
         _ => String::new(),
     };
@@ -219,7 +219,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
             .map(|one| one.parent.clone())
             .unwrap_or_default()
             .into(),
-        folder_said: crate::folder::said_in(meta, crate::say::in_english()).into(),
+        folder_said: crate::folder::said_in(meta, crate::say::tongue()).into(),
         link_domain: link
             .as_ref()
             .map(|one| one.domain.clone())
@@ -242,6 +242,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
         mono: matches!(row.kind, Some(Kind::Json | Kind::Code | Kind::Token)),
         can_open: crate::opening::can_open(row.kind, &paths_of(row))
             || crate::opening::can_open_link(row.kind, &row.preview),
+        can_rewrite: can_rewrite(row.kind) && row.broken_since.is_none(),
         can_drag: crate::dragging::can_drag(row.kind, &paths_of(row)),
         paint: shown_as_colour(row).unwrap_or_default(),
         paint_said: paint_said(row).into(),
@@ -249,6 +250,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
         thumb: slint::Image::default(),
         has_thumb: row.thumb_path.is_some(),
         pinned: row.pinned,
+        slot: 0,
         broken: row.broken_since.is_some(),
         blank: says_nothing(row),
     }
@@ -256,7 +258,7 @@ pub fn card_of(row: &Listed, now: i64, meta: Option<&MetaOfOne>, most: i32) -> C
 
 pub fn face_for(row: &Listed, thumb: bool, most: i32) -> crate::face::Face {
     let keys = if row.kind == Some(Kind::Json) {
-        crate::shape::said_of(&row.preview, crate::say::in_english())
+        crate::shape::said_of(&row.preview, crate::say::tongue())
             .map(|said| {
                 if said.pairs.is_empty() {
                     said.keys
@@ -284,7 +286,7 @@ pub fn opened_for(row: &Listed, face: crate::face::Face) -> crate::face::Opened 
         face,
         row.kind == Some(Kind::Json),
         &body_of(row),
-        crate::say::in_english(),
+        crate::say::tongue(),
     )
 }
 
@@ -295,7 +297,7 @@ pub fn mixed_open_px(row: &Listed, thumb: bool, now: i64, room: f32, most: i32) 
         i32::try_from(crate::token::rows_in(
             &row.preview,
             now,
-            crate::say::in_english(),
+            crate::say::tongue(),
         ))
         .unwrap_or(0)
     } else {
@@ -327,7 +329,7 @@ pub fn headline_of(row: &Listed, body: &str, folder: Option<&crate::folder::Part
 
 pub fn open_lines_of(row: &Listed, body: &str, now: i64) -> i32 {
     let claims = if row.kind == Some(Kind::Token) {
-        let seen = crate::token::rows_in(&row.preview, now, crate::say::in_english());
+        let seen = crate::token::rows_in(&row.preview, now, crate::say::tongue());
         i32::try_from(seen).unwrap_or(0)
     } else {
         0
@@ -406,7 +408,7 @@ pub fn aside_of(row: &Listed, knows: &Knows<'_>, meta: Option<&MetaOfOne>) -> St
             let parent = folder.map(|one| one.parent.as_str()).unwrap_or_default();
             joined(&[
                 parent.trim_end_matches(['\\', '/']),
-                &crate::folder::said_in(meta, crate::say::in_english()),
+                &crate::folder::said_in(meta, crate::say::tongue()),
             ])
         }
         Some(Kind::Token) => joined(&[&token.who, &token.life]),
@@ -421,10 +423,10 @@ fn more_than_shown(row: &Listed) -> String {
         return String::new();
     }
     let rest = lines - 1;
-    if crate::say::in_english() {
-        format!("+{rest} more lines")
-    } else {
-        format!("+{rest} líneas más")
+    match crate::say::tongue() {
+        cp_core::tongue::Tongue::English => format!("+{rest} more lines"),
+        cp_core::tongue::Tongue::Chinese => format!("+{rest} 行"),
+        cp_core::tongue::Tongue::Spanish => format!("+{rest} líneas más"),
     }
 }
 
@@ -499,13 +501,18 @@ pub fn squeezed_of(text: &str) -> String {
 pub fn body_of(row: &Listed) -> String {
     match &row.snippet {
         Some(snippet) => snippet.excerpt.plain(),
-        None if says_nothing(row) => nothing_visible_in(crate::say::in_english()).to_owned(),
+        None if says_nothing(row) => nothing_visible_in(crate::say::tongue()).to_owned(),
         None => row.preview.clone(),
     }
 }
 
-pub fn nothing_visible_in(english: bool) -> &'static str {
-    crate::say::pick_in(english, "Sin texto visible", "No visible text")
+pub fn nothing_visible_in(tongue: cp_core::tongue::Tongue) -> &'static str {
+    crate::say::pick_in(
+        tongue,
+        "Sin texto visible",
+        "No visible text",
+        "没有可见文本",
+    )
 }
 
 fn invisible(one: char) -> bool {
@@ -535,28 +542,35 @@ pub fn says_nothing(row: &Listed) -> bool {
         && !has_visible_text(&row.preview)
 }
 
-pub fn label_of(kind: Option<Kind>) -> &'static str {
-    let (es, en) = label_pair(kind);
-    crate::say::pick(es, en)
+pub fn can_rewrite(kind: Option<Kind>) -> bool {
+    !matches!(
+        kind,
+        Some(Kind::Image | Kind::File | Kind::Folder | Kind::Audio | Kind::Video)
+    )
 }
 
-fn label_pair(kind: Option<Kind>) -> (&'static str, &'static str) {
+pub fn label_of(kind: Option<Kind>) -> &'static str {
+    let (es, en, zh) = label_pair(kind);
+    crate::say::pick(es, en, zh)
+}
+
+fn label_pair(kind: Option<Kind>) -> (&'static str, &'static str, &'static str) {
     match kind {
-        Some(Kind::Text) | None => ("Texto", "Text"),
-        Some(Kind::Code) => ("Código", "Code"),
-        Some(Kind::Json) => ("JSON", "JSON"),
-        Some(Kind::Link) => ("Enlace", "Link"),
-        Some(Kind::Email) => ("Correo", "Email"),
-        Some(Kind::Phone) => ("Teléfono", "Phone"),
-        Some(Kind::Color) => ("Color", "Colour"),
-        Some(Kind::Ip) => ("IP", "IP"),
-        Some(Kind::Uuid) => ("UUID", "UUID"),
-        Some(Kind::Image) => ("Imagen", "Image"),
-        Some(Kind::File) => ("Archivo", "File"),
-        Some(Kind::Folder) => ("Carpeta", "Folder"),
-        Some(Kind::Audio) => ("Audio", "Audio"),
-        Some(Kind::Video) => ("Video", "Video"),
-        Some(Kind::Token) => ("Token", "Token"),
+        Some(Kind::Text) | None => ("Texto", "Text", "文本"),
+        Some(Kind::Code) => ("Código", "Code", "代码"),
+        Some(Kind::Json) => ("JSON", "JSON", "JSON"),
+        Some(Kind::Link) => ("Enlace", "Link", "链接"),
+        Some(Kind::Email) => ("Correo", "Email", "邮件"),
+        Some(Kind::Phone) => ("Teléfono", "Phone", "电话"),
+        Some(Kind::Color) => ("Color", "Colour", "颜色"),
+        Some(Kind::Ip) => ("IP", "IP", "IP"),
+        Some(Kind::Uuid) => ("UUID", "UUID", "UUID"),
+        Some(Kind::Image) => ("Imagen", "Image", "图片"),
+        Some(Kind::File) => ("Archivo", "File", "文件"),
+        Some(Kind::Folder) => ("Carpeta", "Folder", "文件夹"),
+        Some(Kind::Audio) => ("Audio", "Audio", "音频"),
+        Some(Kind::Video) => ("Video", "Video", "视频"),
+        Some(Kind::Token) => ("Token", "Token", "令牌"),
     }
 }
 
@@ -575,16 +589,30 @@ pub fn kind_from_word(word: &str) -> Option<Kind> {
         .collect();
     let name = match folded.as_str() {
         "texto" => "text",
+        "文本" => "text",
         "codigo" => "code",
+        "代码" => "code",
         "enlace" | "link" => "link",
+        "链接" => "link",
         "correo" => "email",
+        "邮件" => "email",
         "telefono" => "phone",
+        "电话" => "phone",
         "imagen" => "image",
+        "image" => "image",
+        "图片" => "image",
         "archivo" => "file",
+        "file" => "file",
+        "文件" => "file",
         "carpeta" => "folder",
+        "folder" => "folder",
+        "文件夹" => "folder",
         "video" => "video",
+        "视频" => "video",
         "audio" => "audio",
+        "音频" => "audio",
         "color" => "color",
+        "颜色" => "color",
         other => other,
     };
     Kind::from_name(name)
@@ -633,38 +661,38 @@ pub fn sweeten(query: &str) -> String {
 }
 
 pub fn label_of_form(form: Form) -> &'static str {
-    let (es, en) = form_pair(form);
-    crate::say::pick(es, en)
+    let (es, en, zh) = form_pair(form);
+    crate::say::pick(es, en, zh)
 }
 
-fn form_pair(form: Form) -> (&'static str, &'static str) {
+fn form_pair(form: Form) -> (&'static str, &'static str, &'static str) {
     match form {
-        Form::PlainText => ("En texto plano", "As plain text"),
-        Form::Markdown => ("Como Markdown", "As Markdown"),
-        Form::JsonPretty => ("Formateado", "Formatted"),
-        Form::JsonMinified => ("Minificado", "Minified"),
-        Form::JsonKeys => ("Solo las claves", "Keys only"),
-        Form::JsonTable => ("Como tabla", "As a table"),
-        Form::ColorHex => ("En hex", "In hex"),
-        Form::ColorRgb => ("En rgb()", "In rgb()"),
-        Form::ColorHsl => ("En hsl()", "In hsl()"),
-        Form::ColorName => ("Por su nombre", "By its name"),
-        Form::LinkMarkdown => ("En Markdown", "In Markdown"),
-        Form::LinkDomain => ("Solo el dominio", "Domain only"),
-        Form::LinkTitled => ("Con su título", "With its title"),
-        Form::CodeOneLine => ("Sin saltos de línea", "Without line breaks"),
-        Form::CodeBlock => ("Bloque Markdown", "Markdown block"),
-        Form::CodeDedented => ("Sin indentación", "Without indentation"),
-        Form::TokenHeader => ("Como cabecera", "As a header"),
-        Form::TokenClaims => ("Su contenido", "Its contents"),
-        Form::TokenCurl => ("Como curl", "As curl"),
-        Form::ImageJpeg => ("Como JPEG", "As JPEG"),
-        Form::ImageOcr => ("El texto que leyó", "The text it read"),
-        Form::Path => ("Su ruta", "Its path"),
-        Form::FileName => ("Su nombre", "Its name"),
-        Form::TextQuote => ("Como cita", "As a quote"),
-        Form::TextUpper => ("TODO EN MAYÚSCULAS", "ALL CAPS"),
-        Form::TextLower => ("todo en minúsculas", "all lowercase"),
+        Form::PlainText => ("En texto plano", "As plain text", "纯文本"),
+        Form::Markdown => ("Como Markdown", "As Markdown", "作为 Markdown"),
+        Form::JsonPretty => ("Formateado", "Formatted", "格式化"),
+        Form::JsonMinified => ("Minificado", "Minified", "压缩成一行"),
+        Form::JsonKeys => ("Solo las claves", "Keys only", "仅键名"),
+        Form::JsonTable => ("Como tabla", "As a table", "作为表格"),
+        Form::ColorHex => ("En hex", "In hex", "十六进制"),
+        Form::ColorRgb => ("En rgb()", "In rgb()", "rgb()"),
+        Form::ColorHsl => ("En hsl()", "In hsl()", "hsl()"),
+        Form::ColorName => ("Por su nombre", "By its name", "按名称"),
+        Form::LinkMarkdown => ("En Markdown", "In Markdown", "Markdown"),
+        Form::LinkDomain => ("Solo el dominio", "Domain only", "仅域名"),
+        Form::LinkTitled => ("Con su título", "With its title", "带标题"),
+        Form::CodeOneLine => ("Sin saltos de línea", "Without line breaks", "去掉换行"),
+        Form::CodeBlock => ("Bloque Markdown", "Markdown block", "Markdown 代码块"),
+        Form::CodeDedented => ("Sin indentación", "Without indentation", "去掉缩进"),
+        Form::TokenHeader => ("Como cabecera", "As a header", "作为请求头"),
+        Form::TokenClaims => ("Su contenido", "Its contents", "其中的内容"),
+        Form::TokenCurl => ("Como curl", "As curl", "作为 curl"),
+        Form::ImageJpeg => ("Como JPEG", "As JPEG", "作为 JPEG"),
+        Form::ImageOcr => ("El texto que leyó", "The text it read", "识别出的文字"),
+        Form::Path => ("Su ruta", "Its path", "它的路径"),
+        Form::FileName => ("Su nombre", "Its name", "它的名称"),
+        Form::TextQuote => ("Como cita", "As a quote", "作为引用"),
+        Form::TextUpper => ("TODO EN MAYÚSCULAS", "ALL CAPS", "全部大写"),
+        Form::TextLower => ("todo en minúsculas", "all lowercase", "全部小写"),
     }
 }
 
@@ -675,20 +703,20 @@ pub fn shorthand_of(form: Form) -> Option<&'static str> {
         Form::ColorHex => Some("hex"),
         Form::ColorRgb => Some("rgb"),
         Form::ColorHsl => Some("hsl"),
-        Form::ColorName => Some(crate::say::pick("nombre", "name")),
+        Form::ColorName => Some(crate::say::pick("nombre", "name", "名称")),
         _ => None,
     }
 }
 
 pub fn as_is_label(kind: Option<Kind>) -> &'static str {
-    let (es, en) = match kind {
-        Some(Kind::Token) => ("El token", "The token"),
-        Some(Kind::File) | Some(Kind::Folder) => ("El archivo", "The file"),
-        Some(Kind::Image) => ("La imagen", "The image"),
-        Some(Kind::Link) => ("El enlace", "The link"),
-        _ => ("Tal cual", "As it is"),
+    let (es, en, zh) = match kind {
+        Some(Kind::Token) => ("El token", "The token", "这个令牌"),
+        Some(Kind::File) | Some(Kind::Folder) => ("El archivo", "The file", "这个文件"),
+        Some(Kind::Image) => ("La imagen", "The image", "这张图片"),
+        Some(Kind::Link) => ("El enlace", "The link", "这个链接"),
+        _ => ("Tal cual", "As it is", "原样"),
     };
-    crate::say::pick(es, en)
+    crate::say::pick(es, en, zh)
 }
 
 pub fn form_of(key: &str) -> Option<Form> {
@@ -742,43 +770,66 @@ pub fn compact(count: i64) -> String {
 const SHOWN_QUERY: usize = 24;
 
 pub fn empty_of(query: &str, pinned: bool, kinds: bool) -> (String, String) {
-    empty_in(crate::say::in_english(), query, pinned, kinds)
+    empty_in(crate::say::tongue(), query, pinned, kinds)
 }
 
-fn empty_in(english: bool, query: &str, pinned: bool, kinds: bool) -> (String, String) {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en).to_owned();
+fn empty_in(
+    tongue: cp_core::tongue::Tongue,
+    query: &str,
+    pinned: bool,
+    kinds: bool,
+) -> (String, String) {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| {
+        crate::say::pick_in(tongue, es, en, zh).to_owned()
+    };
     let query = query.trim();
     if query.is_empty() {
         return match (pinned, kinds) {
             (true, _) => (
-                say("No hay nada anclado", "Nothing is pinned"),
+                say("No hay nada anclado", "Nothing is pinned", "没有置顶的内容"),
                 say(
                     "Ancla lo que uses seguido y se queda a mano",
                     "Pin what you use often and it stays within reach",
+                    "把常用的置顶，就会留在手边",
                 ),
             ),
             (false, true) => (
-                say("No hay nada de este tipo", "Nothing of this kind"),
+                say(
+                    "No hay nada de este tipo",
+                    "Nothing of this kind",
+                    "没有这一类",
+                ),
                 say(
                     "Quita el filtro para ver todo",
                     "Drop the filter to see everything",
+                    "去掉筛选就能看到全部",
                 ),
             ),
             (false, false) => (
-                say("Todavía no hay nada", "Nothing here yet"),
-                say("Lo que copies aparece aquí", "What you copy shows up here"),
+                say("Todavía no hay nada", "Nothing here yet", "这里还没有内容"),
+                say(
+                    "Lo que copies aparece aquí",
+                    "What you copy shows up here",
+                    "复制的内容会出现在这里",
+                ),
             ),
         };
     }
     let shown = shorten(query);
-    let asked = crate::say::pick_in(english, "Nada coincide con «{}»", "Nothing matches “{}”")
-        .replace("{}", &shown);
+    let asked = crate::say::pick_in(
+        tongue,
+        "Nada coincide con «{}»",
+        "Nothing matches “{}”",
+        "没有与「{}」相符的内容",
+    )
+    .replace("{}", &shown);
     if !query.chars().any(char::is_alphanumeric) {
         return (
             asked,
             say(
                 "La búsqueda va por palabras: los signos solos no se buscan",
                 "Search goes by words: punctuation alone is not searched",
+                "搜索按词语进行：单独的符号不会被搜索",
             ),
         );
     }
@@ -788,13 +839,16 @@ fn empty_in(english: bool, query: &str, pinned: bool, kinds: bool) -> (String, S
             say(
                 "Prueba con menos letras o quita el filtro",
                 "Try fewer letters, or drop the filter",
+                "少打几个字，或去掉筛选",
             ),
         )
     } else {
-        (asked, say("Prueba con menos letras", "Try fewer letters"))
+        (
+            asked,
+            say("Prueba con menos letras", "Try fewer letters", "少打几个字"),
+        )
     }
 }
-
 fn shorten(query: &str) -> String {
     if query.chars().count() <= SHOWN_QUERY {
         return query.to_owned();
@@ -804,58 +858,112 @@ fn shorten(query: &str) -> String {
 }
 
 pub fn count_text(count: i64) -> String {
-    count_in(crate::say::in_english(), count)
+    count_in(crate::say::tongue(), count)
 }
 
-fn count_in(english: bool, count: i64) -> String {
-    match (count, english) {
-        (0, false) => "sin elementos".into(),
-        (0, true) => "nothing kept".into(),
-        (1, false) => "1 elemento".into(),
-        (1, true) => "1 item".into(),
-        (n, false) => format!("{n} elementos"),
-        (n, true) => format!("{n} items"),
+fn count_in(tongue: cp_core::tongue::Tongue, count: i64) -> String {
+    match (count, tongue) {
+        (0, cp_core::tongue::Tongue::Spanish) => "sin elementos".into(),
+        (0, cp_core::tongue::Tongue::English) => "nothing kept".into(),
+        (0, cp_core::tongue::Tongue::Chinese) => "没有内容".into(),
+        (1, cp_core::tongue::Tongue::Spanish) => "1 elemento".into(),
+        (1, cp_core::tongue::Tongue::English) => "1 item".into(),
+        (1, cp_core::tongue::Tongue::Chinese) => "1 条".into(),
+        (n, cp_core::tongue::Tongue::Spanish) => format!("{n} elementos"),
+        (n, cp_core::tongue::Tongue::English) => format!("{n} items"),
+        (n, cp_core::tongue::Tongue::Chinese) => format!("{n} 条"),
     }
 }
 
 const FOOTER_ES: &str = if cfg!(target_os = "macos") {
-    "pegar · ⌥⏎: más formas"
+    "pegar · 1-9 anclado · ⌥⏎: más formas"
 } else {
-    "pegar · alt+enter: más formas"
+    "pegar · 1-9 anclado · alt+enter: más formas"
 };
 const FOOTER_EN: &str = if cfg!(target_os = "macos") {
-    "paste · ⌥⏎: more forms"
+    "paste · 1-9 pinned · ⌥⏎: more forms"
 } else {
-    "paste · alt+enter: more forms"
+    "paste · 1-9 pinned · alt+enter: more forms"
 };
+const FOOTER_ZH: &str = if cfg!(target_os = "macos") {
+    "粘贴 · 1-9 置顶 · ⌥⏎：更多形式"
+} else {
+    "粘贴 · 1-9 置顶 · alt+enter：更多形式"
+};
+
+const PIN_FOOTER_ES: &str = if cfg!(target_os = "macos") {
+    "pegar · 1-9 · ⌃↑↓: reordenar · ⌥⏎: más formas"
+} else {
+    "pegar · 1-9 · ctrl+↑↓: reordenar · alt+enter: más formas"
+};
+const PIN_FOOTER_EN: &str = if cfg!(target_os = "macos") {
+    "paste · 1-9 · ⌃↑↓: reorder · ⌥⏎: more forms"
+} else {
+    "paste · 1-9 · ctrl+↑↓: reorder · alt+enter: more forms"
+};
+const PIN_FOOTER_ZH: &str = if cfg!(target_os = "macos") {
+    "粘贴 · 1-9 · ⌃↑↓：调整顺序 · ⌥⏎：更多形式"
+} else {
+    "粘贴 · 1-9 · ctrl+↑↓：调整顺序 · alt+enter：更多形式"
+};
+
+pub fn footer_of(pinned_list: bool) -> String {
+    footer_in(crate::say::tongue(), pinned_list)
+}
+
+fn footer_in(tongue: cp_core::tongue::Tongue, pinned_list: bool) -> String {
+    if pinned_list {
+        crate::say::pick_in(tongue, PIN_FOOTER_ES, PIN_FOOTER_EN, PIN_FOOTER_ZH).to_owned()
+    } else {
+        crate::say::pick_in(tongue, FOOTER_ES, FOOTER_EN, FOOTER_ZH).to_owned()
+    }
+}
 
 pub fn dress_words(ui: &crate::Panel) {
     use slint::ComponentHandle;
     let words = ui.global::<crate::Words>();
-    words.set_hint(crate::say::pick("Busca o filtra con #", "Search, or filter with #").into());
-    words.set_footer(crate::say::pick(FOOTER_ES, FOOTER_EN).into());
+    words.set_hint(
+        crate::say::pick(
+            "Busca o filtra con #",
+            "Search, or filter with #",
+            "搜索，或用 # 筛选",
+        )
+        .into(),
+    );
+    words.set_footer(crate::say::pick(FOOTER_ES, FOOTER_EN, FOOTER_ZH).into());
     words.set_sheet_footer(
         crate::say::pick(
             "↑↓ elegir · 1-9 · ⏎ pegar · esc",
             "↑↓ choose · 1-9 · ⏎ paste · esc",
+            "↑↓ 选择 · 1-9 · ⏎ 粘贴 · esc",
         )
         .into(),
     );
-    words.set_paste_as(crate::say::pick("pegar como", "paste as").into());
-    words.set_paste_it(crate::say::pick("Pegar", "Paste").into());
-    words.set_paste_plain(crate::say::pick("Plano", "Plain").into());
-    words.set_paste_as_short(crate::say::pick("Pegar como", "Paste as").into());
-    words.set_open_it(crate::say::pick("abrir", "open").into());
-    words.set_name_it(crate::say::pick("poner nombre", "give it a name").into());
+    words.set_paste_as(crate::say::pick("pegar como", "paste as", "粘贴为").into());
+    words.set_paste_it(crate::say::pick("Pegar", "Paste", "粘贴").into());
+    words.set_paste_plain(crate::say::pick("Plano", "Plain", "纯文本").into());
+    words.set_paste_as_short(crate::say::pick("Pegar como", "Paste as", "粘贴为").into());
+    words.set_open_it(crate::say::pick("abrir", "open", "打开").into());
+    words.set_name_it(crate::say::pick("poner nombre", "give it a name", "命名").into());
+    words.set_rewrite_it(crate::say::pick("editar el texto", "edit the text", "编辑内容").into());
     words.set_name_room(i32::try_from(NAME_ROOM).unwrap_or(i32::MAX));
-    words.set_update_take(crate::say::pick("Actualizar", "Update").into());
-    words.set_update_later(crate::say::pick("Ahora no", "Not now").into());
-    words.set_copy_it(crate::say::pick("copiar sin pegar", "copy without pasting").into());
-    words.set_pin(crate::say::pick("anclar", "pin").into());
-    words.set_unpin(crate::say::pick("desanclar", "unpin").into());
-    words.set_remove(crate::say::pick("borrar", "delete").into());
-    words.set_one_kind(crate::say::pick("uno", "one").into());
-    words.set_many_kinds(crate::say::pick("varios", "many").into());
+    words.set_update_take(crate::say::pick("Actualizar", "Update", "更新").into());
+    words.set_update_later(crate::say::pick("Ahora no", "Not now", "以后再说").into());
+    words.set_copy_it(
+        crate::say::pick("copiar sin pegar", "copy without pasting", "只复制不粘贴").into(),
+    );
+    words.set_pin(crate::say::pick("anclar", "pin", "置顶").into());
+    words.set_unpin(crate::say::pick("desanclar", "unpin", "取消置顶").into());
+    words.set_only_pinned(
+        crate::say::pick("ver solo lo anclado", "see only what is pinned", "只看置顶").into(),
+    );
+    words.set_show_all(crate::say::pick("ver todo", "see everything", "显示全部").into());
+    words.set_remove(crate::say::pick("borrar", "delete", "删除").into());
+    words.set_one_kind(crate::say::pick("uno", "one", "单个").into());
+    words.set_many_kinds(crate::say::pick("varios", "many", "多个").into());
+    words.set_settings(crate::say::pick("abrir Ajustes", "open Settings", "打开设置").into());
+    words.set_clear_filters(crate::say::pick("quitar filtros", "clear filters", "清除筛选").into());
+    crate::vault::dress_words(&words);
 }
 
 #[cfg(test)]

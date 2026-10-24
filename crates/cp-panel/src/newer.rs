@@ -1,3 +1,4 @@
+use cp_core::tongue::Tongue;
 use std::path::Path;
 
 pub const FOUND: &str = "update.json";
@@ -23,11 +24,11 @@ pub fn put_away_in(dir: &Path, version: &str) -> std::io::Result<()> {
     std::fs::write(dir.join(PUT_AWAY), version)
 }
 
-pub fn line_of(version: &str, english: bool) -> String {
-    if english {
-        format!("CoPanda {version} is ready")
-    } else {
-        format!("CoPanda {version} está lista")
+pub fn line_of(version: &str, tongue: Tongue) -> String {
+    match tongue {
+        Tongue::English => format!("CoPanda {version} is ready"),
+        Tongue::Chinese => format!("CoPanda {version} 已就绪"),
+        Tongue::Spanish => format!("CoPanda {version} está lista"),
     }
 }
 

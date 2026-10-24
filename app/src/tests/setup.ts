@@ -151,6 +151,19 @@ vi.mock("@tauri-apps/api/core", () => ({
     if (what === "glance") return Promise.resolve({ ...asked.glance });
     if (what === "show_panel") return Promise.resolve(null);
     if (what === "open_settings" || what === "tour") return Promise.resolve(null);
+    if (what === "lock_status") {
+      return Promise.resolve({ enabled: false, unlocked: true, idleMinutes: 15 });
+    }
+    if (what === "lock_enable" || what === "lock_disable" || what === "lock_unlock") {
+      return Promise.resolve({ enabled: true, unlocked: true, idleMinutes: 15 });
+    }
+    if (
+      what === "lock_idle" ||
+      what === "lock_change_unlock" ||
+      what === "lock_change_recovery"
+    ) {
+      return Promise.resolve({ enabled: true, unlocked: true, idleMinutes: 15 });
+    }
     return Promise.reject(new Error(`sin simular: ${what}`));
   }),
 }));
@@ -163,6 +176,9 @@ export const scene = asked;
 
 export const theWindow = {
   minimize: vi.fn(() => Promise.resolve()),
+  toggleMaximize: vi.fn(() => Promise.resolve()),
+  isMaximized: vi.fn(() => Promise.resolve(false)),
+  onResized: vi.fn(() => Promise.resolve(() => {})),
   close: vi.fn(() => Promise.resolve()),
 };
 

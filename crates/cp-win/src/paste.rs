@@ -7,7 +7,7 @@ use windows::Win32::Foundation::HWND;
 const MODIFIERS_GO: Duration = Duration::from_millis(120);
 const TARGET_ANSWERS_MS: u32 = 200;
 const KEYS_LOOKED_AT: Duration = Duration::from_millis(4);
-const FOCUS_LANDS: Duration = Duration::from_millis(150);
+const FOCUS_LANDS: Duration = Duration::from_millis(220);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
@@ -43,6 +43,7 @@ enum Stage {
     Forward,
     Focus,
     Keys,
+    Strike,
 }
 
 pub struct Pasting {
@@ -91,6 +92,7 @@ impl Pasting {
             Stage::Forward => self.forward(),
             Stage::Focus => self.focus(),
             Stage::Keys => self.keys(),
+            Stage::Strike => self.strike(),
         }
     }
 
@@ -145,14 +147,29 @@ impl Pasting {
         }
         self.attempt.sending();
         let attached = Attached::to(self.target.thread);
-        let sent = keystroke::send(&keystroke::paste_batch());
+        let armed = keystroke::send(&keystroke::arm_batch());
         drop(attached);
-        Advance::Done(if sent {
-            Outcome::Sent {
-                took: self.started.elapsed(),
-            }
-        } else {
-            Outcome::Degraded(Failure::SendDenied)
+        if !armed {
+            return Advance::Done(Outcome::Degraded(Failure::SendDenied));
+        }
+        self.stage = Stage::Strike;
+        Advance::After(keystroke::CTRL_SETTLES)
+    }
+
+    fn strike(&mut self) -> Advance {
+        if focus_of(&self.target) != Focus::OnTarget {
+            let _ = keystroke::lift_control();
+            return Advance::Done(Outcome::Degraded(Failure::NotForeground));
+        }
+        let attached = Attached::to(self.target.thread);
+        let sent = keystroke::send(&keystroke::strike_batch());
+        drop(attached);
+        if !sent {
+            let _ = keystroke::lift_control();
+            return Advance::Done(Outcome::Degraded(Failure::SendDenied));
+        }
+        Advance::Done(Outcome::Sent {
+            took: self.started.elapsed(),
         })
     }
 

@@ -46,6 +46,7 @@ CoPanda monitors your system clipboard to maintain a local history. The followin
 | Text in pictures | The text the system read out of an image, so it can be searched | `history.db` |
 | Thumbnails | Previews of images, video and audio | `thumbs/` |
 | Settings | Your preferences | `config.toml` |
+| Panel lock | Argon2id hashes of the unlock and recovery passwords, plus the idle timeout; a one-shot session file may exist after an unlock. The `lock.sealed` flag is the whole-app lock bit: idle timeout, Win+L / screen lock, or Lock in the tray sets it and locks both the panel and settings. The tray never clears the seal without a password: when sealed it shows Unlock… and opens the settings unlock gate. Unlocking (or turning the lock off with the recovery password) from the panel or settings clears the seal for the whole app. The history database is not encrypted | `lock.keybag`, `lock.session`, `lock.sealed` |
 | Logs | Application events and errors, never what you copied | `logs/` |
 
 Everything lives in one folder: `%LOCALAPPDATA%\CopyPaste\` on Windows and

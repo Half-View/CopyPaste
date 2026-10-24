@@ -40,9 +40,35 @@ fn what_goes_in_comes_back() {
         font: Some("avenir-next".into()),
         code_font: Some("sf-mono".into()),
         accent: Accent::Teal,
+        panel_width: None,
+        panel_height: None,
+        pinned_only: true,
     };
     write(&path, &mine).expect("writes");
     assert_eq!(read(&path).expect("reads"), mine);
+}
+
+#[test]
+fn the_pinned_filter_stays_out_of_the_file_until_it_is_turned_on() {
+    let dir = a_dir();
+    let path = at(dir.path());
+    assert!(!Config::default().pinned_only);
+    write(&path, &Config::default()).expect("writes");
+    let said = std::fs::read_to_string(&path).expect("reads back");
+    assert!(
+        !said.contains("pinned-only"),
+        "a filter nobody asked for should leave no trace: {said}"
+    );
+    assert!(!read(&path).expect("reads").pinned_only);
+    write(
+        &path,
+        &Config {
+            pinned_only: true,
+            ..Config::default()
+        },
+    )
+    .expect("writes");
+    assert!(read(&path).expect("reads").pinned_only);
 }
 
 #[test]
@@ -725,4 +751,28 @@ fn the_other_names_the_system_knows_a_key_by_are_the_same_key() {
     assert!(the_systems("CommandOrControl+V"));
     assert!(the_systems("Control+keyc"));
     assert!(!the_systems("Control+Alt+V"));
+}
+
+#[test]
+fn panel_size_is_clamped_and_default_stays_blank() {
+    let kept = Config {
+        panel_width: Some(100),
+        panel_height: Some(2000),
+        ..Config::default()
+    }
+    .sane();
+    assert_eq!(kept.panel_width, Some(PANEL_WIDTH_MIN));
+    assert_eq!(kept.panel_height, Some(PANEL_HEIGHT_MAX));
+    let plain = Config {
+        panel_width: Some(PANEL_WIDTH),
+        panel_height: Some(PANEL_HEIGHT),
+        ..Config::default()
+    }
+    .sane();
+    assert_eq!(plain.panel_width, None);
+    assert_eq!(plain.panel_height, None);
+    assert_eq!(
+        panel_size(&Config::default()),
+        (f32::from(PANEL_WIDTH), f32::from(PANEL_HEIGHT))
+    );
 }

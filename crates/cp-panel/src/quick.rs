@@ -66,7 +66,7 @@ impl Quick {
                 here::Sent::Done => {}
                 here::Sent::Nobody => note("no window was left to paste plain into"),
                 here::Sent::Degraded(why) => {
-                    let said = crate::excuse::why_not(why, crate::say::in_english());
+                    let said = crate::excuse::why_not(why, crate::say::tongue());
                     note(&format!(
                         "pasted plain onto the clipboard, unpasted: {why:?}"
                     ));
@@ -94,6 +94,7 @@ impl Quick {
             crate::say::pick(
                 "1-9 · ⏎ pegar · ←→ otro · esc",
                 "1-9 · ⏎ paste · ←→ another · esc",
+                "1-9 · ⏎ 粘贴 · ←→ 另一条 · esc",
             )
             .into(),
         );
@@ -215,7 +216,7 @@ fn delivered(later: &Weak<Quick>, ahead: isize, sent: here::Sent) {
             let _ = chooser.hide();
         }
         here::Sent::Degraded(why) => {
-            let said = crate::excuse::why_not(why, crate::say::in_english());
+            let said = crate::excuse::why_not(why, crate::say::tongue());
             note(&format!(
                 "it stays on the clipboard, unpasted: {why:?}: {said}"
             ));

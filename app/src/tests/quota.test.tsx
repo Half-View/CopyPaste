@@ -47,6 +47,8 @@ describe("how a size is said", () => {
     expect(sized(2 * A_GIGABYTE)).toBe("2 GB");
     adopt("en");
     expect(sized(1.4 * A_GIGABYTE)).toBe("1.4 GB");
+    adopt("zh");
+    expect(sized(1.4 * A_GIGABYTE)).toBe("1.4 GB");
   });
 
   it("uses megabytes below a gigabyte", () => {

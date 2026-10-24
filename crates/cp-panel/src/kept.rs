@@ -1,11 +1,14 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Kept {
-    pub english: bool,
+    pub tongue: cp_core::tongue::Tongue,
     pub theme: cp_config::Theme,
     pub hides: bool,
+    pub pinned_only: bool,
     pub look: Look,
+    pub panel_width: f32,
+    pub panel_height: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +86,27 @@ impl Shelf {
         self.set(kept);
         kept
     }
+
+    pub fn remember_pinned(&self, on: bool) {
+        self.remember_pinned_in(crate::here::data_dir().as_deref(), on);
+    }
+
+    pub fn remember_pinned_in(&self, dir: Option<&std::path::Path>, on: bool) {
+        let mut kept = self.get();
+        kept.pinned_only = on;
+        self.set(kept);
+        let Some(dir) = dir else {
+            return;
+        };
+        let path = cp_config::at(dir);
+        let Ok(mut config) = cp_config::read(&path) else {
+            return;
+        };
+        config.pinned_only = on;
+        if let Err(why) = cp_config::write(&path, &config) {
+            crate::note::note(&format!("the pinned filter could not be kept: {why}"));
+        }
+    }
 }
 
 pub fn light_for(asked: cp_config::Theme, the_system_is_light: bool) -> bool {
@@ -94,10 +118,18 @@ pub fn light_for(asked: cp_config::Theme, the_system_is_light: bool) -> bool {
 }
 
 pub fn resolve(config: Option<&cp_config::Config>) -> Kept {
+    let (panel_width, panel_height) = config.map_or(
+        (
+            f32::from(cp_config::PANEL_WIDTH),
+            f32::from(cp_config::PANEL_HEIGHT),
+        ),
+        cp_config::panel_size,
+    );
     Kept {
-        english: crate::say::english_for(config.and_then(|kept| kept.locale.as_deref())),
+        tongue: crate::say::tongue_for(config.and_then(|kept| kept.locale.as_deref())),
         theme: config.map_or(cp_config::Theme::System, |kept| kept.theme),
         hides: config.is_none_or(|kept| kept.hides_when_left),
+        pinned_only: config.is_some_and(|kept| kept.pinned_only),
         look: config.map_or_else(Look::default, |kept| {
             look_of(
                 kept,
@@ -106,6 +138,8 @@ pub fn resolve(config: Option<&cp_config::Config>) -> Kept {
                 &|path: &std::path::Path| path.exists(),
             )
         }),
+        panel_width,
+        panel_height,
     }
 }
 

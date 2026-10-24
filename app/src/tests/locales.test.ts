@@ -12,6 +12,14 @@ describe("the language the window speaks", () => {
     }
   });
 
+  it("speaks Chinese to a locale that starts with zh", () => {
+    for (const locale of ["zh", "zh-CN", "zh-Hans", "ZH-tw"]) {
+      adopt(locale);
+      expect(inEnglish(), locale).toBe(false);
+      expect(document.documentElement.lang).toBe("zh-Hans");
+    }
+  });
+
   it("speaks English to every other locale, not only to en", () => {
     for (const locale of ["en", "en-GB", "pt-BR", "fr", "de-DE", ""]) {
       adopt(locale);
@@ -38,7 +46,7 @@ describe("what the panel's trouble says", () => {
   ];
 
   it("gives every key the panel sends its own words in both languages", () => {
-    for (const locale of ["es", "en"]) {
+    for (const locale of ["es", "en", "zh"]) {
       adopt(locale);
       const unknown = panelTroubleSaid("no-such-trouble");
       const said = KEYS.map((key) => panelTroubleSaid(key));
@@ -54,6 +62,10 @@ describe("what the panel's trouble says", () => {
     expect(panelTroubleSaid("stopped")).toContain("dejó de vigilar el portapapeles");
     adopt("en");
     expect(panelTroubleSaid("stopped")).toContain("stopped watching the clipboard");
+    adopt("zh");
+    expect(panelTroubleSaid("stopped")).toContain("已停止监视剪贴板");
+    expect(panelTroubleSaid("history-replaced")).toContain("仍在保存");
+    expect(panelTroubleSaid("stopped")).toContain("不会被保存");
   });
 
   it("a note that leaves copying on never claims nothing is being kept", () => {

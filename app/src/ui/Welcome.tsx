@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { asKeys, caps, type Kept, onMac, type Trust, useKept, useKeys } from "../core";
-import { fill, inEnglish, items, oneKey, panelKey, t } from "../locales";
+import { fill, items, oneKey, panelKey, type Tongue, t, tongueNow } from "../locales";
 import news from "../news.json";
 import panda from "../panda.svg";
 import Chrome from "./Chrome";
@@ -59,7 +59,7 @@ export function newestStable(versions: string[] = news.map((one) => one.version)
 
 export function toldFor(
   versions: string[],
-  english: boolean,
+  tongue: Tongue,
   mac: boolean,
 ): { version: string; told: Told[] }[] {
   return versions.flatMap((version) => {
@@ -67,7 +67,7 @@ export function toldFor(
     if (!found) {
       return [];
     }
-    const told = (english ? found.en : found.es).map((one) => ({
+    const told = found[tongue].map((one) => ({
       ...one,
       said: one.said.replace("{name}", oneKey("name", mac)),
     }));
@@ -75,10 +75,10 @@ export function toldFor(
   });
 }
 
-export function headline(version: string | undefined, english: boolean): string {
+export function headline(version: string | undefined, tongue: Tongue): string {
   const named = news.find((one) => one.version === version)?.headline;
   if (named) {
-    return english ? named.en : named.es;
+    return named[tongue];
   }
   return t("welcomeNewsTitle");
 }
@@ -535,7 +535,7 @@ function Bring({ old, dots, next }: { old: Former | null; dots: ReactNode; next:
 }
 
 function News({ versions }: { versions: string[] }) {
-  const told = toldFor(versions, inEnglish(), onMac());
+  const told = toldFor(versions, tongueNow(), onMac());
 
   return (
     <main className="welcome">
@@ -546,7 +546,7 @@ function News({ versions }: { versions: string[] }) {
             <span className="welcome-over">{t("welcomeNewsOver")}</span>
             {versions[0] && <span className="welcome-version">{versions[0]}</span>}
           </div>
-          <h1>{headline(versions[0], inEnglish())}</h1>
+          <h1>{headline(versions[0], tongueNow())}</h1>
           <p className="welcome-line">{t("welcomeNewsLine")}</p>
         </div>
         <div className="welcome-news-scroll">

@@ -8,12 +8,18 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "sidecar": "python ../scripts/sidecar.py",
+    "sidecar:debug": "python ../scripts/sidecar.py --debug",
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "biome check src",
     "format": "biome check src --write",
     "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:exe": "npm run sidecar && tauri build --no-bundle --no-sign",
+    "tauri:exe:last": "tauri build --no-bundle --no-sign",
+    "tauri:installer": "npm run sidecar && tauri build --bundles nsis,app,dmg --no-sign",
+    "tauri:installer:last": "tauri build --bundles nsis,app,dmg --no-sign",
     "mutants": "stryker run"
   },
   "dependencies": {

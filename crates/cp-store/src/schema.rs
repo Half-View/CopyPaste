@@ -1,6 +1,6 @@
 use rusqlite::{Connection, Result};
 
-pub const SCHEMA_VERSION: u32 = 7;
+pub const SCHEMA_VERSION: u32 = 8;
 
 const FORMAT_INDEXES: &str = "
         CREATE INDEX IF NOT EXISTS formats_by_digest ON item_formats(digest)
@@ -131,6 +131,25 @@ fn added_columns(db: &Connection) -> Result<()> {
             [crate::legacy::THEIR_MARK, crate::legacy::PAST_THEIR_MARK],
         )?;
     }
+    if column_is_missing(db, "pinned_rank")? {
+        db.execute_batch("ALTER TABLE items ADD COLUMN pinned_rank INTEGER;")?;
+    }
+    number_existing_pins(db)?;
+    Ok(())
+}
+
+fn number_existing_pins(db: &Connection) -> Result<()> {
+    db.execute_batch(
+        "WITH numbered AS (
+            SELECT id AS pin_id, ROW_NUMBER() OVER (ORDER BY id) AS rank
+            FROM items
+            WHERE pinned = 1 AND pinned_rank IS NULL AND deleted_at IS NULL
+         )
+         UPDATE items SET pinned_rank = (
+            SELECT rank FROM numbered WHERE numbered.pin_id = items.id
+         )
+         WHERE id IN (SELECT pin_id FROM numbered);",
+    )?;
     Ok(())
 }
 
@@ -153,6 +172,8 @@ const ORDERING_INDEXES: &str = "
         CREATE INDEX IF NOT EXISTS items_by_group ON items(group_key DESC, id DESC);
         CREATE INDEX IF NOT EXISTS items_came_from_the_2x ON items(came_at)
             WHERE came_at IS NOT NULL;
+        CREATE INDEX IF NOT EXISTS items_by_pin
+            ON items(pinned_rank ASC, id ASC) WHERE pinned = 1;
 ";
 
 pub fn configure(db: &Connection) -> Result<()> {
@@ -212,6 +233,7 @@ const TABLES: &str = r#"
             broken_since       INTEGER,
             paste_count        INTEGER NOT NULL DEFAULT 0,
             pinned             INTEGER NOT NULL DEFAULT 0,
+            pinned_rank        INTEGER,
             content_hash       INTEGER NOT NULL,
             search_text        TEXT    NOT NULL DEFAULT '',
             search_label       TEXT    NOT NULL DEFAULT '',

@@ -6,12 +6,12 @@ use raw_window_handle::RawWindowHandle;
 use std::path::{Path, PathBuf};
 
 pub use platform::{
-    Dragged, Listening, THUMBNAILS_FILES, Watching, activated, ahead_now, capture_insisting,
-    content_of, data_dir, drag_out, dress, forward, front, ground, hand_back, holds_front, host,
-    in_front, keep_awake, media_of, ocr_available, on_foreground, open_link, open_path,
-    ours_up_front, paste_into, pointer, read_stuck, rebuilds_whole, screen_of, sequence,
-    system_is_light, text_in, thumb_of_file, thumbs_dir, to_clipboard, towards, unreadable,
-    utc_offset_at, watch_start, worn_sequence,
+    Dragged, Listening, SessionListening, THUMBNAILS_FILES, Watching, activated, ahead_now,
+    capture_insisting, content_of, data_dir, drag_out, dress, forward, front, ground, hand_back,
+    holds_front, host, in_front, input_idle, keep_awake, media_of, ocr_available, on_foreground,
+    on_session_lock, open_link, open_path, ours_up_front, paste_into, pointer, read_stuck,
+    rebuilds_whole, screen_of, sequence, session_locked, system_is_light, text_in, thumb_of_file,
+    thumbs_dir, to_clipboard, towards, unreadable, utc_offset_at, watch_start, worn_sequence,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -324,6 +324,22 @@ mod platform {
             scale: spot.scale,
         })
     }
+
+    pub fn input_idle() -> Option<Duration> {
+        cp_win_sys::idle::input_idle()
+    }
+
+    pub type SessionListening = cp_win_sys::session::Listening;
+
+    pub fn session_locked() -> bool {
+        cp_win_sys::session::locked()
+    }
+
+    pub fn on_session_lock(
+        heard: impl Fn() + Send + Sync + 'static,
+    ) -> Option<SessionListening> {
+        cp_win_sys::session::listen(heard)
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -584,6 +600,22 @@ mod platform {
         if let RawWindowHandle::AppKit(appkit) = handle {
             cp_mac_sys::floating::grounded(appkit.ns_view);
         }
+    }
+
+    pub fn input_idle() -> Option<Duration> {
+        cp_mac_sys::idle::input_idle()
+    }
+
+    pub type SessionListening = cp_mac_sys::session::Listening;
+
+    pub fn session_locked() -> bool {
+        cp_mac_sys::session::locked()
+    }
+
+    pub fn on_session_lock(
+        heard: impl Fn() + Send + Sync + 'static,
+    ) -> Option<SessionListening> {
+        cp_mac_sys::session::listen(heard)
     }
 }
 

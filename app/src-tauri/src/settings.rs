@@ -123,14 +123,21 @@ pub fn keep(app: tauri::AppHandle, config: Config) -> Result<Config, String> {
     said
 }
 
+fn kept_from_the_panel(was: Option<&Config>, config: Config) -> Config {
+    Config {
+        welcomed: was.and_then(|one| one.welcomed.clone()),
+        panel_width: was.and_then(|one| one.panel_width),
+        panel_height: was.and_then(|one| one.panel_height),
+        pinned_only: was.is_some_and(|one| one.pinned_only),
+        ..config
+    }
+}
+
 fn written(app: &tauri::AppHandle, config: Config) -> Result<Config, String> {
     let dir = folder().ok_or_else(nowhere)?;
     let path = cp_config::at(&dir);
     let was = read_or_reset(&path).ok();
-    let config = Config {
-        welcomed: was.as_ref().and_then(|one| one.welcomed.clone()),
-        ..config
-    };
+    let config = kept_from_the_panel(was.as_ref(), config);
     cp_config::write(&path, &config).map_err(|why| why.to_string())?;
     let landed = cp_config::read(&path).map_err(|why| why.to_string())?;
     let moved: Vec<Role> = Role::ALL
@@ -258,3 +265,7 @@ pub fn former(at: i64) -> Result<Option<Former>, String> {
     }
     Ok(Some(former))
 }
+
+#[cfg(test)]
+#[path = "settings_test.rs"]
+mod tests;

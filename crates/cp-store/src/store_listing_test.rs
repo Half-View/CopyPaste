@@ -1621,3 +1621,142 @@ fn paging_by_relevance_neither_repeats_nor_skips() {
     assert_eq!(walked, whole);
     assert_eq!(walked.len(), 25);
 }
+
+fn pins(store: &Store) -> Vec<i64> {
+    all(
+        store,
+        &Filter {
+            pinned_only: true,
+            ..Default::default()
+        },
+    )
+    .into_iter()
+    .map(|one| one.id)
+    .collect()
+}
+
+#[test]
+fn pinned_items_keep_the_order_they_were_pinned_in() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let first = listed[listed.len() - 1].id;
+    let later = listed[0].id;
+    store.set_pinned(first, true, 10).expect("pinned");
+    store.set_pinned(later, true, 20).expect("pinned");
+    assert_eq!(pins(&store), vec![first, later]);
+    store.record_paste(later, 30).expect("used");
+    assert_eq!(
+        pins(&store),
+        vec![first, later],
+        "using one does not pull it to the front of the pins"
+    );
+}
+
+#[test]
+fn the_nth_pinned_item_follows_pin_order() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let first = listed[listed.len() - 1].id;
+    let later = listed[0].id;
+    store.set_pinned(first, true, 10).expect("pinned");
+    store.set_pinned(later, true, 20).expect("pinned");
+    assert_eq!(store.nth_pinned(0).expect("first"), Some(first));
+    assert_eq!(store.nth_pinned(1).expect("second"), Some(later));
+    assert_eq!(store.nth_pinned(2).expect("none"), None);
+    store
+        .move_pinned(later, PinMove::Up, 30)
+        .expect("swapped");
+    assert_eq!(store.nth_pinned(0).expect("moved up"), Some(later));
+    assert_eq!(store.nth_pinned(1).expect("moved down"), Some(first));
+}
+
+#[test]
+fn pins_in_their_place_only_when_the_list_is_pins_alone() {
+    assert!(pins_in_their_place(&Filter {
+        pinned_only: true,
+        ..Default::default()
+    }));
+    assert!(!pins_in_their_place(&Filter::default()));
+    assert!(!pins_in_their_place(&Filter {
+        pinned_only: true,
+        query: Some("hi".into()),
+        ..Default::default()
+    }));
+    assert!(!pins_in_their_place(&Filter {
+        pinned_only: true,
+        kinds: vec![cp_core::kind::Kind::Text],
+        ..Default::default()
+    }));
+}
+
+#[test]
+fn unpinning_and_pinning_again_sends_it_to_the_end() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let first = listed[listed.len() - 1].id;
+    let later = listed[0].id;
+    store.set_pinned(first, true, 10).expect("pinned");
+    store.set_pinned(later, true, 20).expect("pinned");
+    store.set_pinned(first, false, 30).expect("unpinned");
+    store.set_pinned(first, true, 40).expect("pinned again");
+    assert_eq!(pins(&store), vec![later, first]);
+}
+
+#[test]
+fn a_pinned_item_swaps_with_its_neighbour_and_stops_at_the_end() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let first = listed[listed.len() - 1].id;
+    let later = listed[0].id;
+    store.set_pinned(first, true, 10).expect("pinned");
+    store.set_pinned(later, true, 20).expect("pinned");
+    assert!(store.move_pinned(later, PinMove::Up, 30).expect("moved up"));
+    assert_eq!(pins(&store), vec![later, first]);
+    assert!(
+        !store
+            .move_pinned(later, PinMove::Up, 31)
+            .expect("already first")
+    );
+    assert!(
+        store
+            .move_pinned(later, PinMove::Down, 32)
+            .expect("moved down")
+    );
+    assert_eq!(pins(&store), vec![first, later]);
+    assert!(
+        !store
+            .move_pinned(later, PinMove::Down, 33)
+            .expect("already last")
+    );
+}
+
+#[test]
+fn the_ordinary_list_still_sorts_by_when_it_was_touched() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let oldest = listed[listed.len() - 1].id;
+    store.set_pinned(oldest, true, 10).expect("pinned");
+    let now = all(&store, &Filter::default());
+    assert_eq!(now[now.len() - 1].id, oldest);
+    assert!(now[0].id != oldest);
+}
+
+#[test]
+fn moving_a_pin_does_not_reorder_the_ordinary_list() {
+    let store = history();
+    let listed = all(&store, &Filter::default());
+    let oldest = listed[listed.len() - 1].id;
+    let newest = listed[0].id;
+    store.set_pinned(oldest, true, 10).expect("pinned");
+    store.set_pinned(newest, true, 20).expect("pinned");
+    let before: Vec<i64> = all(&store, &Filter::default())
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    store.move_pinned(oldest, PinMove::Down, 30).expect("moved");
+    let after: Vec<i64> = all(&store, &Filter::default())
+        .into_iter()
+        .map(|one| one.id)
+        .collect();
+    assert_eq!(after, before);
+}

@@ -178,36 +178,38 @@ pub struct Said {
     pub pairs: String,
 }
 
-pub fn said_of(text: &str, english: bool) -> Option<Said> {
+pub fn said_of(text: &str, tongue: cp_core::tongue::Tongue) -> Option<Said> {
     let shape = shape_of(text)?;
     Some(Said {
         root: match shape.root {
             Root::Object => "{ }".to_owned(),
             Root::Array => "[ ]".to_owned(),
         },
-        counted: counted_text(&shape, english),
+        counted: counted_text(&shape, tongue),
         keys: shape.named.join(" · "),
         pairs: shape.pairs.join(", "),
     })
 }
 
-fn counted_text(shape: &Shape, english: bool) -> String {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en);
+fn counted_text(shape: &Shape, tongue: cp_core::tongue::Tongue) -> String {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| tongue.pick(es, en, zh);
     let what = match (shape.root, shape.counted) {
-        (Root::Object, 1) => say("clave", "key"),
-        (Root::Object, _) => say("claves", "keys"),
-        (Root::Array, 1) => say("elemento", "item"),
-        (Root::Array, _) => say("elementos", "items"),
+        (Root::Object, 1) => say("clave", "key", "个键"),
+        (Root::Object, _) => say("claves", "keys", "个键"),
+        (Root::Array, 1) => say("elemento", "item", "项"),
+        (Root::Array, _) => say("elementos", "items", "项"),
     };
     let plus = if shape.whole { "" } else { "+" };
     let how_many = format!("{}{plus} {what}", shape.counted);
     if shape.deep <= 1 {
         return how_many;
     }
-    if english {
-        format!("{how_many}, {} levels deep", shape.deep)
-    } else {
-        format!("{how_many} en {} niveles", shape.deep)
+    match tongue {
+        cp_core::tongue::Tongue::English => format!("{how_many}, {} levels deep", shape.deep),
+        cp_core::tongue::Tongue::Chinese => {
+            format!("{how_many}，共 {} 层", shape.deep)
+        }
+        cp_core::tongue::Tongue::Spanish => format!("{how_many} en {} niveles", shape.deep),
     }
 }
 

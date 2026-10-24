@@ -304,6 +304,7 @@ fn carry(into: &Store, row: &Row, at: i64, root: Option<&Path>) -> Result<Landed
         label: row.label.as_deref(),
         color: row.colour,
         pinned: row.pinned,
+        pinned_rank: None,
         pastes: row.pastes,
         broken: row.broken.map(in_millis),
         meta: &meta,

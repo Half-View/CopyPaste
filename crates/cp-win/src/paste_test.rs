@@ -1,4 +1,5 @@
 use super::*;
+use cp_win_sys::keystroke;
 
 #[test]
 fn the_clipboard_is_written_before_anything_touches_the_focus() {
@@ -22,6 +23,19 @@ fn the_waits_are_shorter_than_the_paste_they_guard() {
     assert!(SETTLE <= MODIFIERS_GO);
     assert!(MODIFIERS_GO < Duration::from_millis(500));
     assert!(u128::from(TARGET_ANSWERS_MS) < MODIFIERS_GO.as_millis() * 2);
+    assert!(
+        FOCUS_LANDS + MODIFIERS_GO + keystroke::CTRL_SETTLES < Duration::from_millis(500),
+        "waiting for focus, modifiers and Ctrl still finishes before the user gives up"
+    );
+}
+
+#[test]
+fn after_arming_control_a_lost_front_does_not_type_a_bare_v() {
+    assert_eq!(
+        hold_of(Focus::Elsewhere),
+        Hold::Stop,
+        "strike aborts and lifts Ctrl instead of sending V alone"
+    );
 }
 
 #[test]

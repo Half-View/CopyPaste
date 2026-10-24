@@ -64,11 +64,14 @@ const LOOKED_FOR: Record<string, string> = {
   "flecha derecha": "event.text == Key.RightArrow",
   "right arrow": "event.text == Key.RightArrow",
   "→": "event.text == Key.RightArrow",
+  退格: "event.text == Key.Backspace",
+  删除: "event.text == Key.Delete",
+  右方向键: "event.text == Key.RightArrow",
 };
 
 const CLICKS = new Set(["clic", "click", "doble clic", "double click"]);
 
-const MODES = new Set(["uno", "varios", "one", "many"]);
+const MODES = new Set(["uno", "varios", "one", "many", "多个"]);
 
 const MODIFIER: Record<string, string> = {
   ctrl: "modifiers.control",
@@ -94,6 +97,10 @@ const DESCRIBED = new Set([
   "doble clic",
   "double click",
   "space",
+  "方向键",
+  "单击",
+  "双击",
+  "多个",
 ]);
 
 // a Mac combination carries no separator: ⌘⌫ is the Command key and the one it holds
@@ -151,7 +158,7 @@ function asked(combination: string): string[] | null {
 }
 
 function rowsOn(mac: boolean): Binding[] {
-  return ["es", "en"].flatMap((tongue) => {
+  return ["es", "en", "zh"].flatMap((tongue) => {
     adopt(tongue);
     return panelKeys(mac);
   });
@@ -178,7 +185,7 @@ describe("the shortcut table", () => {
   });
 
   it("says out loud what a Mac only draws", () => {
-    for (const tongue of ["es", "en"] as const) {
+    for (const tongue of ["es", "en", "zh"] as const) {
       adopt(tongue);
       for (const row of panelKeys(true)) {
         expect(row.said.length, `${tongue} «${row.keys}»`).toBeGreaterThan(0);
@@ -195,6 +202,8 @@ describe("the shortcut table", () => {
     expect(remove.said).toBe("Comando Retroceso");
     adopt("en");
     expect(panelKeys(true).filter((one) => one.id === "remove")[0].said).toBe("Command Backspace");
+    adopt("zh");
+    expect(panelKeys(true).filter((one) => one.id === "remove")[0].said).toBe("命令 退格");
   });
 
   it("does not offer a Mac keys its keyboard lacks", () => {
@@ -236,6 +245,9 @@ describe("the shortcut table", () => {
         expect(es[at].keys.length).toBeGreaterThan(0);
         expect(en[at].keys.length).toBeGreaterThan(0);
         expect(es[at].does).not.toBe(en[at].does);
+        adopt("zh");
+        const zh = panelKeys(mac);
+        expect(zh[at].does).not.toBe(en[at].does);
       }
     }
   });
@@ -266,7 +278,7 @@ describe("the shortcut table", () => {
   });
 
   it("the button that promises to add kinds exists in the panel", () => {
-    for (const tongue of ["es", "en"] as const) {
+    for (const tongue of ["es", "en", "zh"] as const) {
       adopt(tongue);
       const row = panelKeys(false).find((one) =>
         one.keys.split("·").some((word) => MODES.has(word.trim().toLowerCase())),
@@ -281,16 +293,18 @@ describe("the shortcut table", () => {
       join(__dirname, "..", "..", "..", "crates", "cp-panel", "src", "view.rs"),
       "utf8",
     );
-    adopt("es");
-    for (const row of panelKeys(false)) {
-      for (const word of row.keys.split("·")) {
-        const tag = word.trim();
-        if (!tag.startsWith("#")) {
-          continue;
+    for (const tongue of ["es", "zh"] as const) {
+      adopt(tongue);
+      for (const row of panelKeys(false)) {
+        for (const word of row.keys.split("·")) {
+          const tag = word.trim();
+          if (!tag.startsWith("#")) {
+            continue;
+          }
+          expect(view, `«${tag}» is not a kind the search box knows`).toContain(
+            `"${tag.slice(1)}" =>`,
+          );
         }
-        expect(view, `«${tag}» is not a kind the search box knows`).toContain(
-          `"${tag.slice(1)}" =>`,
-        );
       }
     }
   });

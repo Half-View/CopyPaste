@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 cp-config.workspace = true
 cp-core.workspace = true
+cp-lock.workspace = true
 cp-store.workspace = true
 slint.workspace = true
 i-slint-backend-winit.workspace = true

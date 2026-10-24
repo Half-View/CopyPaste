@@ -22,6 +22,7 @@ fn listed(kind: Kind, preview: &str, label: Option<&str>) -> Listed {
         last_used_at: None,
         broken_since: None,
         pinned: false,
+        pinned_rank: None,
         group: String::new(),
         snippet: None,
     }

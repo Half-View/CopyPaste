@@ -3,7 +3,7 @@ use crate::app::{dress, forward, handle_of};
 use crate::aside::aimed_at;
 use crate::here;
 use crate::note::note;
-use crate::showing::{SLOW, appear, place, vanish, zoom};
+use crate::showing::{SLOW, appear, place, prepare_to_leave, vanish, zoom};
 use slint::ComponentHandle;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -34,7 +34,7 @@ pub fn listen(
                     let asked = Instant::now();
                     let (in_front, aim) = (here::ahead_now(host), ahead.clone());
                     let kept = shelf.renew();
-                    crate::say::adopt_english(kept.english);
+                    crate::say::adopt(kept.tongue);
                     let dressed = backdrop.clone();
                     let _ = ui.upgrade_in_event_loop(move |panel| {
                         let before = aim.load(Ordering::Relaxed);
@@ -61,7 +61,7 @@ pub fn listen(
                 "plain" | "forms" => {
                     let in_front = here::ahead_now(host);
                     let kept = shelf.renew();
-                    crate::say::adopt_english(kept.english);
+                    crate::say::adopt(kept.tongue);
                     let (aim, plain) = (ahead.clone(), said.trim() == "plain");
                     let _ = ui.upgrade_in_event_loop(move |panel| {
                         let showing = panel.window().is_visible() || here::activated();
@@ -89,6 +89,7 @@ pub fn listen(
             }
         }
         let _ = ui.upgrade_in_event_loop(|panel| {
+            prepare_to_leave(&panel);
             panel.invoke_quitting();
             if let Some(handle) = handle_of(panel.window()) {
                 here::ground(handle);
@@ -107,7 +108,7 @@ pub fn watch_signals(ui: slint::Weak<Panel>, dir: std::path::PathBuf, shelf: cra
                 if flag.exists() {
                     let _ = std::fs::remove_file(&flag);
                     if show {
-                        crate::say::adopt_english(shelf.renew().english);
+                        crate::say::adopt(shelf.renew().tongue);
                     }
                     let _ = ui.upgrade_in_event_loop(move |ui| {
                         if show {

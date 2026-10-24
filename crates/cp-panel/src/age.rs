@@ -1,12 +1,17 @@
+use cp_core::tongue::Tongue;
+
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 
-pub fn span_in(english: bool, span: i64) -> String {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en);
+pub fn span_in(tongue: Tongue, span: i64) -> String {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| tongue.pick(es, en, zh);
     let span = span.max(0);
     if span < MINUTE {
-        return "< 1 min".to_owned();
+        return match tongue {
+            Tongue::Chinese => "< 1 分钟".to_owned(),
+            _ => "< 1 min".to_owned(),
+        };
     }
     if span < HOUR {
         return format!("{} min", span / MINUTE);
@@ -15,16 +20,24 @@ pub fn span_in(english: bool, span: i64) -> String {
         return format!("{} h", span / HOUR);
     }
     if span < 30 * DAY {
-        return counted(span / DAY, say("día", "day"), say("días", "days"));
+        return counted(
+            span / DAY,
+            say("día", "day", "天"),
+            say("días", "days", "天"),
+        );
     }
     if span < 365 * DAY {
         return counted(
             span / (30 * DAY),
-            say("mes", "month"),
-            say("meses", "months"),
+            say("mes", "month", "个月"),
+            say("meses", "months", "个月"),
         );
     }
-    counted(span / (365 * DAY), say("año", "year"), say("años", "years"))
+    counted(
+        span / (365 * DAY),
+        say("año", "year", "年"),
+        say("años", "years", "年"),
+    )
 }
 
 fn counted(how_many: i64, one: &str, many: &str) -> String {
@@ -32,14 +45,14 @@ fn counted(how_many: i64, one: &str, many: &str) -> String {
 }
 
 pub fn age_text(now: i64, at: i64) -> String {
-    age_in(crate::say::in_english(), now, at)
+    age_in(crate::say::tongue(), now, at)
 }
 
-fn age_in(english: bool, now: i64, at: i64) -> String {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en);
+fn age_in(tongue: Tongue, now: i64, at: i64) -> String {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| tongue.pick(es, en, zh);
     let gone = now - at;
     if gone < MINUTE {
-        return say("ahora", "now").into();
+        return say("ahora", "now", "刚刚").into();
     }
     if gone < HOUR {
         return format!("{} min", gone / MINUTE);
@@ -48,18 +61,18 @@ fn age_in(english: bool, now: i64, at: i64) -> String {
         return format!("{} h", gone / HOUR);
     }
     if gone < 2 * DAY {
-        return say("ayer", "yesterday").into();
+        return say("ayer", "yesterday", "昨天").into();
     }
     if gone < 7 * DAY {
-        return format!("{} {}", gone / DAY, say("d", "d"));
+        return format!("{} {}", gone / DAY, say("d", "d", "天"));
     }
     if gone < 30 * DAY {
-        return format!("{} {}", gone / (7 * DAY), say("sem", "w"));
+        return format!("{} {}", gone / (7 * DAY), say("sem", "w", "周"));
     }
     if gone < 365 * DAY {
-        return format!("{} {}", gone / (30 * DAY), say("mes", "mo"));
+        return format!("{} {}", gone / (30 * DAY), say("mes", "mo", "个月"));
     }
-    format!("{} {}", gone / (365 * DAY), say("a", "y"))
+    format!("{} {}", gone / (365 * DAY), say("a", "y", "年"))
 }
 
 const JUST_NOW: i64 = 10 * MINUTE;
@@ -87,13 +100,13 @@ pub fn when_of(now: i64, at: i64, now_offset: i64, at_offset: i64) -> When {
     }
 }
 
-pub fn when_said(when: When, english: bool) -> &'static str {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en);
+pub fn when_said(when: When, tongue: Tongue) -> &'static str {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| tongue.pick(es, en, zh);
     match when {
-        When::Now => say("Ahora", "Now"),
-        When::Today => say("Hoy", "Today"),
-        When::Yesterday => say("Ayer", "Yesterday"),
-        When::Before => say("Antes", "Earlier"),
+        When::Now => say("Ahora", "Now", "现在"),
+        When::Today => say("Hoy", "Today", "今天"),
+        When::Yesterday => say("Ayer", "Yesterday", "昨天"),
+        When::Before => say("Antes", "Earlier", "更早"),
     }
 }
 
@@ -126,10 +139,18 @@ pub fn civil_of(day: i64) -> (i64, usize, i64) {
     (year, usize::try_from(month - 1).unwrap_or(0), day_of_month)
 }
 
-pub fn date_of(now: i64, at: i64, now_offset: i64, at_offset: i64, english: bool) -> String {
+pub fn date_of(now: i64, at: i64, now_offset: i64, at_offset: i64, tongue: Tongue) -> String {
     let (year, month, day) = civil_of(day_of(at, at_offset));
     let (this_year, _, _) = civil_of(day_of(now, now_offset));
-    let named = if english {
+    if tongue == Tongue::Chinese {
+        let month_no = month + 1;
+        return if year == this_year {
+            format!("{month_no}月{day}日")
+        } else {
+            format!("{year}年{month_no}月{day}日")
+        };
+    }
+    let named = if tongue == Tongue::English {
         MONTHS_EN[month]
     } else {
         MONTHS_ES[month]
@@ -141,11 +162,11 @@ pub fn date_of(now: i64, at: i64, now_offset: i64, at_offset: i64, english: bool
     }
 }
 
-pub fn age_in_group(now: i64, at: i64, now_offset: i64, at_offset: i64, english: bool) -> String {
+pub fn age_in_group(now: i64, at: i64, now_offset: i64, at_offset: i64, tongue: Tongue) -> String {
     match when_of(now, at, now_offset, at_offset) {
-        When::Now => age_in(english, now, at),
+        When::Now => age_in(tongue, now, at),
         When::Today | When::Yesterday => clock_of(at, at_offset),
-        When::Before => date_of(now, at, now_offset, at_offset, english),
+        When::Before => date_of(now, at, now_offset, at_offset, tongue),
     }
 }
 

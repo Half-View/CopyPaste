@@ -28,6 +28,20 @@
         "title": "Pictures in any terminal",
         "said": "paste a picture into a terminal and its path arrives, ready to use."
       }
+    ],
+    "zh": [
+      {
+        "title": "更清楚的总览",
+        "said": "每张卡片显示它保存的内容，列表按现在、今天、昨天和更早分组。"
+      },
+      {
+        "title": "按数字粘贴为",
+        "said": "在形式菜单里，用 1 到 9 的数字选择每一种。"
+      },
+      {
+        "title": "任何终端里的图片",
+        "said": "把图片粘贴到终端时，会得到可以直接用的路径。"
+      }
     ]
   },
   {
@@ -75,6 +89,28 @@
         "title": "Links through LinkUnbound",
         "said": "if you have it installed, links open with it; otherwise in your browser."
       }
+    ],
+    "zh": [
+      {
+        "title": "更清楚的视图",
+        "said": "每张卡片显示它保存的内容，列表按现在、今天、昨天和更早分组。"
+      },
+      {
+        "title": "按你的方式粘贴",
+        "said": "每种类型都有自己的形式：纯文本、大写或小写、JSON 排版或压缩、HEX、RGB 或 HSL 的颜色、图片里的文字，还有更多。用 1 到 9 的数字或单击来选。"
+      },
+      {
+        "title": "只复制不粘贴，以及名称",
+        "said": "把一张卡片放到剪贴板上而不粘贴，或按 {name} 给它起名，以后再找到。"
+      },
+      {
+        "title": "图片出现在你需要的地方",
+        "said": "终端得到文件路径；搜索时，图片显示在找到的文字旁边。"
+      },
+      {
+        "title": "通过 LinkUnbound 打开链接",
+        "said": "如果安装了它，链接用它打开；否则用你的浏览器。"
+      }
     ]
   },
   {
@@ -113,6 +149,24 @@
       {
         "title": "Ready when you sign in",
         "said": "CopyPaste starts with your computer, and the history looks after its own size."
+      }
+    ],
+    "zh": [
+      {
+        "title": "更快的面板",
+        "said": "打开时最近的复制已经就位，一点到别处就离开。"
+      },
+      {
+        "title": "粘贴到你期望的地方",
+        "said": "进入你正在用的应用，光标回到原处，文本保留格式。"
+      },
+      {
+        "title": "截图立刻出现",
+        "said": "直接复制到剪贴板的截图不再留下空白卡片。"
+      },
+      {
+        "title": "登录即可用",
+        "said": "CopyPaste 随电脑启动，历史自己照看占用的大小。"
       }
     ]
   },
@@ -153,13 +207,32 @@
         "title": "Settings by keyboard",
         "said": "on a Mac, Tab reaches every button and list in Settings."
       }
+    ],
+    "zh": [
+      {
+        "title": "做成你的样子",
+        "said": "在「设置 › 外观」里选择面板大小、正文字体和代码字体、每张卡片显示几行，以及为每个主题准备的强调色。"
+      },
+      {
+        "title": "先看再选",
+        "said": "面板预览会随每个选项立刻变化，一个按钮就能回到平时的样子。"
+      },
+      {
+        "title": "有新版本时会告诉你",
+        "said": "面板和设置会自己说，不用打开关于。"
+      },
+      {
+        "title": "用键盘操作设置",
+        "said": "在 Mac 上，Tab 能到达设置里的每个按钮和列表。"
+      }
     ]
   },
   {
     "version": "3.2.0",
     "headline": {
       "es": "CopyPaste ahora es CoPanda",
-      "en": "CopyPaste is now CoPanda"
+      "en": "CopyPaste is now CoPanda",
+      "zh": "CopyPaste 现在是 CoPanda"
     },
     "es": [
       {
@@ -180,6 +253,16 @@
         "title": "Everything stays on your computer",
         "said": "no account, no ads and no tracking, as always."
       }
+    ],
+    "zh": [
+      {
+        "title": "CopyPaste 现在叫 CoPanda",
+        "said": "还是同一个应用，现在有了更容易找到的名字。"
+      },
+      {
+        "title": "一切仍在你的电脑上",
+        "said": "没有账号，没有广告，没有追踪，和以前一样。"
+      }
     ]
   },
   {
@@ -194,6 +277,12 @@
       {
         "title": "Tisty and LinkUnbound with their mascots",
         "said": "in About, the author's other tools show their mascots and take you to their own sites."
+      }
+    ],
+    "zh": [
+      {
+        "title": "Tisty 和 LinkUnbound 带着它们的吉祥物",
+        "said": "在关于里，同一位作者的其他工具会显示吉祥物，并带你去它们自己的网站。"
       }
     ]
   },
@@ -218,6 +307,16 @@
         "title": "Whole words",
         "said": "type a word followed by a space and only the copies holding that whole word show up."
       }
+    ],
+    "zh": [
+      {
+        "title": "能看懂你输入的搜索",
+        "said": "最相符的排在前面，就算你写错一个字母也能找到。"
+      },
+      {
+        "title": "完整的词",
+        "said": "输入一个词并留下空格，就只搜索完整包含这个词的复制。"
+      }
     ]
   },
   {
@@ -240,6 +339,16 @@
       {
         "title": "Help you can't lose",
         "said": "if you open CoPanda while it is already running, its help stays in front of your other windows."
+      }
+    ],
+    "zh": [
+      {
+        "title": "你知道它打开了",
+        "said": "启动 CoPanda 时，角落里的卡片会说它已就绪，并显示你保存了多少条、今天有多少、置顶了多少、占了多少空间。"
+      },
+      {
+        "title": "不会被挡住的帮助",
+        "said": "如果 CoPanda 已经在运行时你再打开它，它的帮助会留在其他窗口前面。"
       }
     ]
   },
@@ -279,6 +388,24 @@
       {
         "title": "Pictures that reach the terminal",
         "said": "on Windows, if you copy a picture and switch to a terminal, Ctrl+V pastes the path to its file, ready to use; back in any other app, the picture pastes as always."
+      }
+    ],
+    "zh": [
+      {
+        "title": "不用打开任何东西的纯文本",
+        "said": "用 Alt+Shift+V（Mac 上是 ⌃⇧V）把最近复制的内容只作为文本粘贴，没有格式，就在你正在输入的地方。"
+      },
+      {
+        "title": "粘贴为，就在手边",
+        "said": "用 Ctrl+Alt+P（Mac 上是 ⌃⌥P），指针旁边会出现一张卡片，列出最近一次内容的全部粘贴形式；用数字选择，方向键可以回到上一条。"
+      },
+      {
+        "title": "你的快捷键，按你的习惯",
+        "said": "在「设置 › 键盘快捷键」里可以更改或去掉每一个；如果另一个程序已经占用某个组合，CoPanda 会建议空着的。"
+      },
+      {
+        "title": "图片能到达终端",
+        "said": "在 Windows 上，如果你复制一张图片再切到终端，Ctrl+V 会粘贴可以直接用的文件路径；回到其他应用，图片仍像往常一样粘贴。"
       }
     ]
   }

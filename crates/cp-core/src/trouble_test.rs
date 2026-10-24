@@ -1,4 +1,5 @@
 use super::*;
+use crate::tongue::Tongue;
 
 #[test]
 fn every_trouble_comes_back_from_its_own_key() {
@@ -42,21 +43,24 @@ fn keys_travel_as_a_single_word() {
 }
 
 #[test]
-fn each_trouble_is_worded_in_both_tongues_and_they_differ() {
+fn each_trouble_is_worded_in_every_tongue_and_they_differ() {
     for one in ALL {
-        let es = one.worded(true);
-        let en = one.worded(false);
-        assert!(!es.is_empty() && !en.is_empty(), "{one:?}");
-        assert_ne!(es, en, "{one:?} was left untranslated");
+        let said: Vec<&str> = Tongue::ALL
+            .into_iter()
+            .map(|tongue| one.worded(tongue))
+            .collect();
+        assert!(said.iter().all(|one| !one.is_empty()), "{one:?}");
+        assert_ne!(said[0], said[1], "{one:?} was left untranslated");
+        assert_ne!(said[1], said[2], "{one:?} was left untranslated");
     }
 }
 
 #[test]
 fn no_two_troubles_read_the_same() {
-    for spanish in [true, false] {
+    for tongue in Tongue::ALL {
         for (at, one) in ALL.iter().enumerate() {
             for other in &ALL[at + 1..] {
-                assert_ne!(one.worded(spanish), other.worded(spanish));
+                assert_ne!(one.worded(tongue), other.worded(tongue));
             }
         }
     }
@@ -65,15 +69,15 @@ fn no_two_troubles_read_the_same() {
 #[test]
 fn the_english_words_are_the_ones_the_log_already_used() {
     assert_eq!(
-        Trouble::Stopped.worded(false),
+        Trouble::Stopped.worded(Tongue::English),
         "the panel stopped watching the clipboard"
     );
     assert_eq!(
-        Trouble::ClipboardDenied.worded(false),
+        Trouble::ClipboardDenied.worded(Tongue::English),
         crate::capture::Unreadable::Denied.said()
     );
     assert_eq!(
-        Trouble::Unsteady.worded(true),
+        Trouble::Unsteady.worded(Tongue::Spanish),
         "el panel no se mantiene abierto; reinicia CoPanda"
     );
 }

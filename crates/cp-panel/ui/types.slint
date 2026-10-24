@@ -53,10 +53,13 @@ export struct Card {
     paint-said: string,
     paints: bool,
     can-open: bool,
+    can-rewrite: bool,
     can-drag: bool,
     thumb: image,
     has-thumb: bool,
     pinned: bool,
+    /// 1..=9 when the list is pin-order (only-pinned, no filters); else 0.
+    slot: int,
     broken: bool,
     blank: bool,
 }

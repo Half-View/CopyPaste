@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { onMac } from "../core";
 import { t } from "../locales";
 
@@ -9,6 +9,23 @@ export default function Chrome({ knobs = true }: { knobs?: boolean }) {
   const win = held.current;
   const mac = onMac();
   const drawn = knobs && !mac;
+  const [wide, setWide] = useState(false);
+
+  useEffect(() => {
+    if (!drawn) {
+      return;
+    }
+    let stop = () => {};
+    void win.isMaximized().then(setWide);
+    void win
+      .onResized(() => {
+        void win.isMaximized().then(setWide);
+      })
+      .then((off) => {
+        stop = off;
+      });
+    return () => stop();
+  }, [drawn, win]);
 
   return (
     <div className={`chrome${mac ? " mac" : ""}${knobs ? "" : " bare"}`} data-tauri-drag-region>
@@ -28,6 +45,25 @@ export default function Chrome({ knobs = true }: { knobs?: boolean }) {
             <svg viewBox="0 0 10 10" aria-hidden="true">
               <path d="M2.4 5h5.2" />
             </svg>
+          </button>
+          <button
+            type="button"
+            className="chrome-knob"
+            aria-label={wide ? t("chromeRestore") : t("chromeMaximise")}
+            onClick={() => {
+              void win.toggleMaximize();
+            }}
+          >
+            {wide ? (
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M3.2 3.8h3.8v3.8H3.2z" />
+                <path d="M4.2 3.8V2.4h3.8v3.8H6.6" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M2.4 2.4h5.2v5.2H2.4z" />
+              </svg>
+            )}
           </button>
           <button
             type="button"

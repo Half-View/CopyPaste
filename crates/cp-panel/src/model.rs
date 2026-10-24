@@ -485,7 +485,7 @@ impl Rows {
         let meta = self.meta.borrow();
         let mut card = card_of(row, self.now, meta.get(&row.id), self.metrics.shut_lines);
         drop(meta);
-        let english = crate::say::in_english();
+        let english = crate::say::tongue();
         if let Some(offset) = self.time_offset() {
             let touched = crate::view::touched_of(row);
             card.age = crate::age::age_in_group(
@@ -527,6 +527,12 @@ impl Rows {
         }
         card.shut_px = self.shut_of(index, card.has_thumb);
         card.open_px = self.open_of_row_with(index, card.has_thumb);
+        if cp_store::pins_in_their_place(&self.filter)
+            && let Ok(slot) = i32::try_from(index + 1)
+            && (1..=9).contains(&slot)
+        {
+            card.slot = slot;
+        }
         if let Some(slot) = self.cards.borrow_mut().get_mut(index) {
             *slot = Some(card.clone());
         }

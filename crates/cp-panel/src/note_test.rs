@@ -58,6 +58,14 @@ fn only_the_helpers_may_fall_without_taking_the_panel_down() {
     );
 }
 
+#[test]
+fn a_tls_teardown_race_is_recognised_so_quit_does_not_abort() {
+    assert!(teardown_tls(
+        "cannot access a Thread Local Storage value during or after destruction: AccessError"
+    ));
+    assert!(!teardown_tls("the clipboard watcher broke"));
+}
+
 static ENDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 fn count_the_end(_: &str) {

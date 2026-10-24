@@ -32,6 +32,7 @@ mod shape;
 mod showing;
 mod tags;
 mod token;
+mod vault;
 mod view;
 mod wave;
 mod ways;
@@ -86,6 +87,22 @@ fn main() {
     {
         note::note(&format!("the panel kept the default window system: {why}"));
     }
+    let mut options = options;
+    let data_dir = options
+        .db
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_else(|| options.db.clone());
+    match vault::prepare(&data_dir, options.serve) {
+        Ok(gate) => {
+            options.idle_minutes = gate.idle_minutes;
+            options.start_locked = gate.locked;
+        }
+        Err(why) => {
+            note::note(&format!("the panel stayed locked: {why}"));
+            std::process::exit(0);
+        }
+    }
     let store = match cp_store::open_or_set_aside(&options.db, app::now_ms()) {
         Ok(opened) => {
             if let Some(kept) = opened.set_aside {
@@ -120,11 +137,16 @@ fn main() {
     if let Err(why) = app.run(&panel) {
         note::note(&format!("the panel closed with an error: {why}"));
         eprintln!("the panel closed with an error: {why}");
+        app.close();
         std::process::exit(1);
     }
     note::note("the event loop is done");
     app.close();
     note::note("the panel closed cleanly");
+    // Skip Slint/winit thread-local teardown on Windows: it can AccessError after a
+    // clean quit and abort, racing the settings process that needs history.db next.
+    let _ = panel;
+    std::process::exit(0);
 }
 
 #[derive(Debug, Clone)]
@@ -134,6 +156,10 @@ pub struct Options {
     pub serve: bool,
     pub signals: Option<PathBuf>,
     pub backdrop: String,
+    /// 0 = panel lock off; otherwise minutes until idle re-lock.
+    pub idle_minutes: u16,
+    /// Serve started without a session: show the unlock overlay.
+    pub start_locked: bool,
 }
 
 impl Options {
@@ -163,6 +189,8 @@ impl Options {
             serve,
             signals: std::env::var_os("CP_PANEL_SIGNALS").map(PathBuf::from),
             backdrop,
+            idle_minutes: 0,
+            start_locked: false,
         })
     }
 }

@@ -37,6 +37,13 @@ pub const KEEPS_DAYS: u16 = 30;
 
 pub const IMAGES_QUOTA_MB: u32 = 5120;
 
+pub const PANEL_WIDTH: u16 = 480;
+pub const PANEL_HEIGHT: u16 = 620;
+pub const PANEL_WIDTH_MIN: u16 = 360;
+pub const PANEL_HEIGHT_MIN: u16 = 400;
+pub const PANEL_WIDTH_MAX: u16 = 900;
+pub const PANEL_HEIGHT_MAX: u16 = 1200;
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("the file: {0}")]
@@ -78,6 +85,16 @@ pub struct Config {
     pub code_font: Option<String>,
     #[serde(with = "look::lenient")]
     pub accent: Accent,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel_width: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel_height: Option<u16>,
+    #[serde(default, skip_serializing_if = "not_set")]
+    pub pinned_only: bool,
+}
+
+fn not_set(one: &bool) -> bool {
+    !*one
 }
 
 mod count {
@@ -121,6 +138,9 @@ impl Default for Config {
             font: None,
             code_font: None,
             accent: Accent::default(),
+            panel_width: None,
+            panel_height: None,
+            pinned_only: false,
         }
     }
 }
@@ -153,6 +173,8 @@ impl Config {
         if self.images_quota_mb == Some(0) {
             self.images_quota_mb = None;
         }
+        self.panel_width = self.panel_width.and_then(clamp_panel_width);
+        self.panel_height = self.panel_height.and_then(clamp_panel_height);
         self.locale = trimmed(self.locale.take());
         self.welcomed = trimmed(self.welcomed.take());
         self.font = trimmed(self.font.take());
@@ -241,6 +263,24 @@ pub fn put_back_after_the_former(path: &Path) -> Result<Option<Config>, Error> {
     };
     write(path, &limited)?;
     Ok(Some(limited))
+}
+
+#[must_use]
+pub fn panel_size(config: &Config) -> (f32, f32) {
+    (
+        f32::from(config.panel_width.unwrap_or(PANEL_WIDTH)),
+        f32::from(config.panel_height.unwrap_or(PANEL_HEIGHT)),
+    )
+}
+
+fn clamp_panel_width(one: u16) -> Option<u16> {
+    let kept = one.clamp(PANEL_WIDTH_MIN, PANEL_WIDTH_MAX);
+    (kept != PANEL_WIDTH).then_some(kept)
+}
+
+fn clamp_panel_height(one: u16) -> Option<u16> {
+    let kept = one.clamp(PANEL_HEIGHT_MIN, PANEL_HEIGHT_MAX);
+    (kept != PANEL_HEIGHT).then_some(kept)
 }
 
 #[must_use]

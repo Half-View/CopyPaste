@@ -67,8 +67,14 @@ fn counting_a_path_longer_than_the_windows_ceiling_answers_nothing_not_a_panic()
 
 #[test]
 fn a_folder_nobody_counted_yet_says_nothing() {
-    assert_eq!(said_in(None, false), "");
-    assert_eq!(said_in(Some(&std::collections::HashMap::new()), false), "");
+    assert_eq!(said_in(None, cp_core::tongue::Tongue::Spanish), "");
+    assert_eq!(
+        said_in(
+            Some(&std::collections::HashMap::new()),
+            cp_core::tongue::Tongue::Spanish
+        ),
+        ""
+    );
 }
 
 fn counted(seen: usize) -> std::collections::HashMap<String, String> {
@@ -77,19 +83,34 @@ fn counted(seen: usize) -> std::collections::HashMap<String, String> {
 
 #[test]
 fn what_was_counted_is_said_in_both_tongues() {
-    assert_eq!(said_in(Some(&counted(412)), false), "412 elementos");
-    assert_eq!(said_in(Some(&counted(412)), true), "412 entries");
-    assert_eq!(said_in(Some(&counted(1)), false), "1 elemento");
-    assert_eq!(said_in(Some(&counted(1)), true), "1 entry");
-    assert_eq!(said_in(Some(&counted(0)), false), "0 elementos");
+    assert_eq!(
+        said_in(Some(&counted(412)), cp_core::tongue::Tongue::Spanish),
+        "412 elementos"
+    );
+    assert_eq!(
+        said_in(Some(&counted(412)), cp_core::tongue::Tongue::English),
+        "412 entries"
+    );
+    assert_eq!(
+        said_in(Some(&counted(1)), cp_core::tongue::Tongue::Spanish),
+        "1 elemento"
+    );
+    assert_eq!(
+        said_in(Some(&counted(1)), cp_core::tongue::Tongue::English),
+        "1 entry"
+    );
+    assert_eq!(
+        said_in(Some(&counted(0)), cp_core::tongue::Tongue::Spanish),
+        "0 elementos"
+    );
 }
 
 #[test]
 fn a_count_that_hit_the_ceiling_admits_it_is_a_floor() {
-    let said = said_in(Some(&counted(UP_TO)), false);
+    let said = said_in(Some(&counted(UP_TO)), cp_core::tongue::Tongue::Spanish);
     assert_eq!(said, format!("más de {UP_TO} elementos"));
     assert_eq!(
-        said_in(Some(&counted(UP_TO)), true),
+        said_in(Some(&counted(UP_TO)), cp_core::tongue::Tongue::English),
         format!("more than {UP_TO} entries")
     );
 }
@@ -97,7 +118,7 @@ fn a_count_that_hit_the_ceiling_admits_it_is_a_floor() {
 #[test]
 fn a_value_that_is_not_a_number_is_ignored_rather_than_shown_raw() {
     let bad = std::collections::HashMap::from([(ENTRIES.to_owned(), "muchos".to_owned())]);
-    assert_eq!(said_in(Some(&bad), false), "");
+    assert_eq!(said_in(Some(&bad), cp_core::tongue::Tongue::Spanish), "");
 }
 
 #[test]

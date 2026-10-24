@@ -1,4 +1,5 @@
 use super::*;
+use cp_core::tongue::Tongue;
 
 const EVERY: [Failure; 7] = [
     Failure::NotForeground,
@@ -13,8 +14,8 @@ const EVERY: [Failure; 7] = [
 #[test]
 fn every_way_a_paste_fails_says_something_in_both_tongues() {
     for failure in EVERY {
-        for english in [false, true] {
-            let said = why_not(failure, english);
+        for tongue in Tongue::ALL {
+            let said = why_not(failure, tongue);
             assert!(!said.is_empty(), "{failure:?} says nothing");
             assert!(
                 said.len() > 20,
@@ -28,8 +29,8 @@ fn every_way_a_paste_fails_says_something_in_both_tongues() {
 fn each_tongue_is_its_own() {
     for failure in EVERY {
         assert_ne!(
-            why_not(failure, false),
-            why_not(failure, true),
+            why_not(failure, Tongue::Spanish),
+            why_not(failure, Tongue::English),
             "{failure:?} was left in one tongue"
         );
     }
@@ -38,21 +39,21 @@ fn each_tongue_is_its_own() {
 #[test]
 fn a_window_that_went_away_is_not_told_like_one_that_refused() {
     assert_ne!(
-        why_not(Failure::TargetGone, false),
-        why_not(Failure::TargetElevated, false),
+        why_not(Failure::TargetGone, Tongue::Spanish),
+        why_not(Failure::TargetElevated, Tongue::Spanish),
         "two causes a person would act on differently cannot share one sentence"
     );
     assert_ne!(
-        why_not(Failure::NoKeyboardFocus, false),
-        why_not(Failure::SendDenied, false)
+        why_not(Failure::NoKeyboardFocus, Tongue::Spanish),
+        why_not(Failure::SendDenied, Tongue::Spanish)
     );
 }
 
 #[test]
 fn the_reason_comes_first_because_the_tail_is_what_gets_cut() {
     for failure in EVERY {
-        for english in [false, true] {
-            let said = why_not(failure, english);
+        for tongue in Tongue::ALL {
+            let said = why_not(failure, tongue);
             let (reason, rest) = said.split_once(';').unwrap_or((said, ""));
             assert!(
                 !rest.trim().is_empty(),
@@ -70,9 +71,11 @@ fn the_reason_comes_first_because_the_tail_is_what_gets_cut() {
 #[test]
 fn what_is_said_always_ends_by_saying_the_copy_is_safe() {
     for failure in EVERY {
-        for english in [false, true] {
-            let said = why_not(failure, english);
-            let safe = said.ends_with("sigue copiado") || said.ends_with("still copied");
+        for tongue in Tongue::ALL {
+            let said = why_not(failure, tongue);
+            let safe = said.ends_with("sigue copiado")
+                || said.ends_with("still copied")
+                || said.ends_with("仍已复制");
             assert!(
                 safe,
                 "{failure:?} alarms without saying the copy survived: {said}"
@@ -84,19 +87,28 @@ fn what_is_said_always_ends_by_saying_the_copy_is_safe() {
 #[test]
 fn the_two_ways_of_losing_the_front_are_told_the_same() {
     assert_eq!(
-        why_not(Failure::NotForeground, false),
-        why_not(Failure::ForegroundTimeout, false),
+        why_not(Failure::NotForeground, Tongue::Spanish),
+        why_not(Failure::ForegroundTimeout, Tongue::Spanish),
         "the difference between them is ours, not the person's"
     );
 }
 
 #[test]
 fn what_could_not_be_opened_or_named_is_told_apart() {
-    let said = [cannot_open(), cannot_open_link(), cannot_name()];
+    let said = [
+        cannot_open(),
+        cannot_open_link(),
+        cannot_name(),
+        cannot_rewrite(),
+    ];
     for one in said {
         assert!(one.len() > 10, "{one}");
     }
-    assert_ne!(said[0], said[1]);
-    assert_ne!(said[1], said[2]);
-    assert_ne!(said[0], said[2]);
+    for (i, one) in said.iter().enumerate() {
+        for (j, other) in said.iter().enumerate() {
+            if i != j {
+                assert_ne!(one, other, "{i} and {j} share a sentence");
+            }
+        }
+    }
 }

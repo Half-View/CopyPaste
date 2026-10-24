@@ -27,6 +27,13 @@ fn nobody_hosts_nothing() {
     assert!(children_of(0).is_empty());
     assert!(!hosts_a_terminal(0));
     assert!(!has_a_terminal(-1));
+    assert!(!alive(0));
+    assert!(!alive(-1));
+}
+
+#[test]
+fn this_process_is_alive() {
+    assert!(alive(std::process::id() as i32));
 }
 
 #[test]

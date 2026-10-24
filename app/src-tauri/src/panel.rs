@@ -232,7 +232,7 @@ fn back<R: Runtime>(app: &AppHandle<R>) {
 }
 
 fn gave_up<R: Runtime>(app: &AppHandle<R>, reason: Reason) {
-    crate::note::note(reason.worded(false));
+    crate::note::note(reason.worded(cp_core::tongue::Tongue::English));
     trouble_is(app, reason);
     crate::tray::tell(app, Some(reason));
 }
@@ -333,15 +333,47 @@ pub fn quit<R: Runtime>(app: &AppHandle<R>) {
         && let Ok(mut held) = state.0.lock()
         && let Some(child) = held.take()
     {
-        crate::note::note("the panel would not leave on its own and had to be closed");
-        let _ = child.kill();
+        if pid_alive(child.pid()) {
+            crate::note::note("the panel would not leave on its own and had to be closed");
+            let _ = child.kill();
+        }
     }
 }
 
 fn still_there<R: Runtime>(app: &AppHandle<R>) -> bool {
-    app.try_state::<Sidecar>()
-        .and_then(|state| state.0.lock().ok().map(|held| held.is_some()))
-        .unwrap_or(false)
+    let Some(state) = app.try_state::<Sidecar>() else {
+        return false;
+    };
+    let Ok(mut held) = state.0.lock() else {
+        return false;
+    };
+    let Some(child) = held.as_ref() else {
+        return false;
+    };
+    if pid_alive(child.pid()) {
+        return true;
+    }
+    // Process already exited; drop the handle so quit does not wait out GOES_IN.
+    held.take();
+    false
+}
+
+fn pid_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    #[cfg(windows)]
+    {
+        return cp_win_sys::processes::alive(pid);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return cp_mac_sys::processes::alive(pid as i32);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        true
+    }
 }
 
 pub fn relight<R: Runtime>(app: &AppHandle<R>) -> Result<(), tauri_plugin_shell::Error> {
@@ -351,6 +383,7 @@ pub fn relight<R: Runtime>(app: &AppHandle<R>) -> Result<(), tauri_plugin_shell:
 }
 
 fn light<R: Runtime>(app: &AppHandle<R>) -> Result<(), tauri_plugin_shell::Error> {
+    crate::lock::leave_session_for_panel(app);
     let (mut heard, child) = app.shell().sidecar("cp-panel")?.args(["--serve"]).spawn()?;
     let whose = child.pid();
     if let Some(state) = app.try_state::<Sidecar>()

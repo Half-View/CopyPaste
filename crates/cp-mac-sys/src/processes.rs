@@ -30,6 +30,12 @@ fn word_at(info: &[u8; BSD_INFO_SIZE], at: usize) -> u32 {
     u32::from_ne_bytes([info[at], info[at + 1], info[at + 2], info[at + 3]])
 }
 
+/// Whether a process id still names a running process.
+#[must_use]
+pub fn alive(pid: i32) -> bool {
+    pid > 0 && bsd_info(pid).is_some()
+}
+
 pub fn parent_of(pid: i32) -> Option<i32> {
     bsd_info(pid).map(|info| word_at(&info, PPID_AT) as i32)
 }

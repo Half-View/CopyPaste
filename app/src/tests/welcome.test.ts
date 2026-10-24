@@ -28,20 +28,23 @@ describe("the welcome", () => {
 
   it("tells only the news of the versions asked for, in the window's language", () => {
     const [first] = news;
-    expect(toldFor([first.version], false, false)[0].told.map((one) => one.title)).toEqual(
+    expect(toldFor([first.version], "es", false)[0].told.map((one) => one.title)).toEqual(
       first.es.map((one) => one.title),
     );
-    expect(toldFor([first.version], true, false)[0].told.map((one) => one.title)).toEqual(
+    expect(toldFor([first.version], "en", false)[0].told.map((one) => one.title)).toEqual(
       first.en.map((one) => one.title),
     );
-    expect(toldFor(["0.0.1"], false, false)).toEqual([]);
+    expect(toldFor([first.version], "zh", false)[0].told.map((one) => one.title)).toEqual(
+      first.zh.map((one) => one.title),
+    );
+    expect(toldFor(["0.0.1"], "es", false)).toEqual([]);
   });
 
   it("names each platform's key, and leaves no gap unfilled", () => {
     for (const one of news) {
       for (const mac of [false, true]) {
-        for (const english of [false, true]) {
-          const [told] = toldFor([one.version], english, mac);
+        for (const tongue of ["es", "en", "zh"] as const) {
+          const [told] = toldFor([one.version], tongue, mac);
           for (const said of told.told) {
             expect(said.said, `${one.version} ${said.title}`).not.toMatch(/\{[a-z-]+\}/);
           }
@@ -50,16 +53,17 @@ describe("the welcome", () => {
     }
     const first = news.find((one) => one.es.some((said) => said.said.includes("{name}")));
     if (!first) throw new Error("una novedad nombra la tecla del nombre");
-    const [onAMac] = toldFor([first.version], false, true);
+    const [onAMac] = toldFor([first.version], "es", true);
     expect(onAMac.told.some((one) => one.said.includes("⌘E"))).toBe(true);
-    const [onWindows] = toldFor([first.version], false, false);
+    const [onWindows] = toldFor([first.version], "es", false);
     expect(onWindows.told.some((one) => one.said.includes("F2"))).toBe(true);
   });
 
   it("says the same in Spanish and in English for every version", () => {
     for (const one of news) {
       expect(one.es.length, one.version).toBe(one.en.length);
-      for (const said of [...one.es, ...one.en]) {
+      expect(one.zh.length, one.version).toBe(one.en.length);
+      for (const said of [...one.es, ...one.en, ...one.zh]) {
         expect(said.title.trim().length, one.version).toBeGreaterThan(0);
         expect(said.said.trim().length, one.version).toBeGreaterThan(0);
       }

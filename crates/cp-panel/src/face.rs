@@ -137,18 +137,18 @@ pub struct Opened {
     pub more: String,
 }
 
-pub fn opened_of(face: Face, json: bool, body: &str, english: bool) -> Opened {
+pub fn opened_of(face: Face, json: bool, body: &str, tongue: cp_core::tongue::Tongue) -> Opened {
     match face {
         Face::Words(_) | Face::Found => {
             let wrapped = wrapped_lines(body, OPEN_PER_LINE);
             Opened {
                 text: body.to_owned(),
                 lines: wrapped.clamp(1, OPEN_WORDS),
-                more: shown_of(body.lines().count(), wrapped, OPEN_WORDS, english),
+                more: shown_of(body.lines().count(), wrapped, OPEN_WORDS, tongue),
             }
         }
-        Face::Keys(_) if json => mono_opened(&pretty(body), OPEN_JSON, english),
-        Face::Block(_) | Face::Keys(_) => mono_opened(body, OPEN_CODE, english),
+        Face::Keys(_) if json => mono_opened(&pretty(body), OPEN_JSON, tongue),
+        Face::Block(_) | Face::Keys(_) => mono_opened(body, OPEN_CODE, tongue),
         Face::Link => Opened {
             text: body.trim().to_owned(),
             lines: wrapped_lines(body.trim(), MONO_PER_LINE).clamp(1, OPEN_LINK),
@@ -162,16 +162,18 @@ pub fn opened_of(face: Face, json: bool, body: &str, english: bool) -> Opened {
     }
 }
 
-fn mono_opened(text: &str, cap: i32, english: bool) -> Opened {
+fn mono_opened(text: &str, cap: i32, tongue: cp_core::tongue::Tongue) -> Opened {
     let total = text.lines().count().max(1);
     let lines = i32::try_from(total).unwrap_or(i32::MAX).clamp(1, cap);
     let rest = total - usize::try_from(lines).unwrap_or(0);
-    let more = match (rest, english) {
+    let more = match (rest, tongue) {
         (0, _) => String::new(),
-        (1, true) => "… 1 more line".to_owned(),
-        (1, false) => "… 1 línea más".to_owned(),
-        (rest, true) => format!("… {rest} more lines"),
-        (rest, false) => format!("… {rest} líneas más"),
+        (1, cp_core::tongue::Tongue::English) => "… 1 more line".to_owned(),
+        (1, cp_core::tongue::Tongue::Chinese) => "… 还有 1 行".to_owned(),
+        (1, cp_core::tongue::Tongue::Spanish) => "… 1 línea más".to_owned(),
+        (_, cp_core::tongue::Tongue::English) => format!("… {rest} more lines"),
+        (_, cp_core::tongue::Tongue::Chinese) => format!("… 还有 {rest} 行"),
+        (_, cp_core::tongue::Tongue::Spanish) => format!("… {rest} líneas más"),
     };
     Opened {
         text: text
@@ -184,14 +186,14 @@ fn mono_opened(text: &str, cap: i32, english: bool) -> Opened {
     }
 }
 
-fn shown_of(total: usize, wrapped: i32, cap: i32, english: bool) -> String {
+fn shown_of(total: usize, wrapped: i32, cap: i32, tongue: cp_core::tongue::Tongue) -> String {
     if wrapped <= cap {
         return String::new();
     }
-    if english {
-        format!("{total} lines · showing the first")
-    } else {
-        format!("{total} líneas · mostrando el comienzo")
+    match tongue {
+        cp_core::tongue::Tongue::English => format!("{total} lines · showing the first"),
+        cp_core::tongue::Tongue::Chinese => format!("{total} 行 · 只显示开头"),
+        cp_core::tongue::Tongue::Spanish => format!("{total} líneas · mostrando el comienzo"),
     }
 }
 
@@ -268,15 +270,15 @@ pub fn opening_of(body: &str) -> (String, String) {
     (first, second)
 }
 
-pub fn lines_said(total: usize, shown: i32, english: bool) -> String {
+pub fn lines_said(total: usize, shown: i32, tongue: cp_core::tongue::Tongue) -> String {
     let shown = usize::try_from(shown).unwrap_or(0);
     if total <= shown.max(1) {
         return String::new();
     }
-    if english {
-        format!("{total} lines")
-    } else {
-        format!("{total} líneas")
+    match tongue {
+        cp_core::tongue::Tongue::English => format!("{total} lines"),
+        cp_core::tongue::Tongue::Chinese => format!("{total} 行"),
+        cp_core::tongue::Tongue::Spanish => format!("{total} líneas"),
     }
 }
 

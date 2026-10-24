@@ -1,4 +1,5 @@
 use super::*;
+use cp_core::tongue::Tongue;
 
 const TOKEN: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJjbG91ZGZsYXJlIiwic3ViIjoicm9kcmlnbyIsImV4cCI6MTc5MDk1MjkxNn0.firma";
 use cp_core::search::{Excerpt, Segment};
@@ -19,6 +20,7 @@ fn row(kind: Option<Kind>) -> Listed {
         last_used_at: None,
         broken_since: None,
         pinned: true,
+        pinned_rank: None,
         group: String::new(),
         snippet: None,
     }
@@ -296,16 +298,16 @@ fn every_form_answers_to_its_key() {
 #[test]
 fn nothing_the_panel_says_is_left_untranslated() {
     for form in Form::ALL {
-        let (es, en) = form_pair(form);
+        let (es, en, zh) = form_pair(form);
         assert!(
-            !es.is_empty() && !en.is_empty(),
+            !es.is_empty() && !en.is_empty() && !zh.is_empty(),
             "{form:?} was left without a name"
         );
     }
     for kind in [None, Some(Kind::Text), Some(Kind::Code), Some(Kind::Image)] {
-        let (es, en) = label_pair(kind);
+        let (es, en, zh) = label_pair(kind);
         assert!(
-            !es.is_empty() && !en.is_empty(),
+            !es.is_empty() && !en.is_empty() && !zh.is_empty(),
             "{kind:?} was left without a name"
         );
     }
@@ -320,7 +322,7 @@ fn what_is_written_in_english_is_not_the_spanish_copied_over() {
     let shared = Form::ALL
         .into_iter()
         .filter(|form| {
-            let (es, en) = form_pair(*form);
+            let (es, en, _) = form_pair(*form);
             es == en
         })
         .count();
@@ -329,27 +331,47 @@ fn what_is_written_in_english_is_not_the_spanish_copied_over() {
 }
 
 #[test]
+fn the_pinned_list_says_how_to_reorder_it() {
+    for tongue in [Tongue::Spanish, Tongue::English, Tongue::Chinese] {
+        let ordinary = footer_in(tongue, false);
+        let pinned = footer_in(tongue, true);
+        assert!(!ordinary.is_empty() && !pinned.is_empty());
+        assert_ne!(ordinary, pinned, "{tongue:?}");
+        assert!(pinned.contains('↑') && pinned.contains('↓'), "{pinned}");
+        assert!(ordinary.contains("1-9"), "{ordinary}");
+        assert!(pinned.contains("1-9"), "{pinned}");
+    }
+}
+
+#[test]
 fn an_empty_list_explains_itself_in_both_tongues() {
-    for english in [false, true] {
-        let (title, hint) = empty_in(english, "", false, false);
+    for tongue in [Tongue::Spanish, Tongue::English, Tongue::Chinese] {
+        let (title, hint) = empty_in(tongue, "", false, false);
         assert!(!title.is_empty() && !hint.is_empty());
-        let (asked, _) = empty_in(english, "perdido", false, false);
+        let (asked, _) = empty_in(tongue, "perdido", false, false);
         assert!(asked.contains("perdido"), "{asked}");
     }
     assert_ne!(
-        empty_in(false, "", true, false).0,
-        empty_in(true, "", true, false).0
+        empty_in(Tongue::Spanish, "", true, false).0,
+        empty_in(Tongue::English, "", true, false).0
+    );
+    assert_ne!(
+        empty_in(Tongue::English, "", true, false).0,
+        empty_in(Tongue::Chinese, "", true, false).0
     );
 }
 
 #[test]
 fn the_count_reads_the_way_each_tongue_counts() {
-    assert_eq!(count_in(false, 0), "sin elementos");
-    assert_eq!(count_in(false, 1), "1 elemento");
-    assert_eq!(count_in(false, 7), "7 elementos");
-    assert_eq!(count_in(true, 0), "nothing kept");
-    assert_eq!(count_in(true, 1), "1 item");
-    assert_eq!(count_in(true, 7), "7 items");
+    assert_eq!(count_in(Tongue::Spanish, 0), "sin elementos");
+    assert_eq!(count_in(Tongue::Spanish, 1), "1 elemento");
+    assert_eq!(count_in(Tongue::Spanish, 7), "7 elementos");
+    assert_eq!(count_in(Tongue::English, 0), "nothing kept");
+    assert_eq!(count_in(Tongue::English, 1), "1 item");
+    assert_eq!(count_in(Tongue::English, 7), "7 items");
+    assert_eq!(count_in(Tongue::Chinese, 0), "没有内容");
+    assert_eq!(count_in(Tongue::Chinese, 1), "1 条");
+    assert_eq!(count_in(Tongue::Chinese, 7), "7 条");
 }
 
 #[test]
@@ -732,7 +754,8 @@ fn the_lines_an_open_card_asks_for_are_its_body_plus_its_table_and_a_gap() {
     let mut token = row(Some(Kind::Token));
     token.preview = TOKEN.into();
     let body = super::body_of(&token);
-    let rows = i32::try_from(crate::token::rows_in(TOKEN, 1_000_000, false)).expect("a few");
+    let rows =
+        i32::try_from(crate::token::rows_in(TOKEN, 1_000_000, Tongue::Spanish)).expect("a few");
     assert!(rows > 0);
     assert_eq!(
         super::open_lines_of(&token, &body, 1_000_000),
@@ -752,6 +775,35 @@ fn only_a_token_is_read_as_a_token() {
     );
     said.kind = Some(Kind::Token);
     assert!(card_of(&said, 1_000_000, None, 2).claims);
+}
+
+#[test]
+fn what_can_be_rewritten_is_text_and_not_a_file_or_picture() {
+    assert!(super::can_rewrite(Some(Kind::Text)));
+    assert!(super::can_rewrite(Some(Kind::Code)));
+    assert!(super::can_rewrite(Some(Kind::Json)));
+    assert!(super::can_rewrite(Some(Kind::Link)));
+    assert!(super::can_rewrite(Some(Kind::Token)));
+    assert!(super::can_rewrite(Some(Kind::Color)));
+    assert!(super::can_rewrite(None));
+    assert!(!super::can_rewrite(Some(Kind::Image)));
+    assert!(!super::can_rewrite(Some(Kind::File)));
+    assert!(!super::can_rewrite(Some(Kind::Folder)));
+    assert!(!super::can_rewrite(Some(Kind::Audio)));
+    assert!(!super::can_rewrite(Some(Kind::Video)));
+
+    let plain = row(Some(Kind::Text));
+    assert!(card_of(&plain, 1_000_000, None, 2).can_rewrite);
+
+    let mut broken = row(Some(Kind::Text));
+    broken.broken_since = Some(10);
+    assert!(
+        !card_of(&broken, 1_000_000, None, 2).can_rewrite,
+        "a broken card has nothing to rewrite"
+    );
+
+    let picture = row(Some(Kind::Image));
+    assert!(!card_of(&picture, 1_000_000, None, 2).can_rewrite);
 }
 
 #[test]
@@ -953,7 +1005,7 @@ fn a_text_with_nothing_to_see_says_so_instead_of_staying_blank() {
     let mut empty = row(Some(Kind::Text));
     empty.preview = " \n\t ".into();
     assert!(says_nothing(&empty));
-    let said = nothing_visible_in(crate::say::in_english());
+    let said = nothing_visible_in(crate::say::tongue());
     assert_eq!(body_of(&empty), said);
     let card = card_of(&empty, 1_000_000, None, 2);
     assert!(card.blank);
@@ -993,8 +1045,9 @@ fn a_text_with_words_or_a_thing_that_is_not_text_is_not_blank() {
 
 #[test]
 fn the_blank_line_is_said_in_both_tongues() {
-    assert_eq!(nothing_visible_in(false), "Sin texto visible");
-    assert_eq!(nothing_visible_in(true), "No visible text");
+    assert_eq!(nothing_visible_in(Tongue::Spanish), "Sin texto visible");
+    assert_eq!(nothing_visible_in(Tongue::English), "No visible text");
+    assert_eq!(nothing_visible_in(Tongue::Chinese), "没有可见文本");
 }
 
 #[test]

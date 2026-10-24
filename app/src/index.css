@@ -200,6 +200,69 @@ body {
   height: calc(100% - 34px);
 }
 
+.lock-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(100% - 34px);
+  padding: 24px;
+}
+
+.lock-gate-box {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lock-gate-box h1 {
+  margin: 0;
+  text-align: center;
+}
+
+.lock-gate-why {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+
+.lock-gate-box input[type="password"] {
+  width: 100%;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-control);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  box-sizing: border-box;
+}
+
+.lock-gate-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.lock-gate-forgot {
+  align-self: center;
+}
+
+.lock-gate-recover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.lock-gate-recover p {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
 .rail {
   border-right: 1px solid var(--hair);
   background: var(--rail);

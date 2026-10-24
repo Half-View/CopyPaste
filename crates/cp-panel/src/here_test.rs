@@ -244,3 +244,11 @@ fn the_host_and_what_is_ahead_can_always_be_asked() {
 fn handing_back_to_nobody_does_nothing() {
     hand_back(0);
 }
+
+#[test]
+fn the_system_can_say_how_long_since_the_last_input() {
+    let Some(age) = input_idle() else {
+        return;
+    };
+    assert!(age < std::time::Duration::from_secs(24 * 60 * 60), "{age:?}");
+}

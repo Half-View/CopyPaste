@@ -601,3 +601,94 @@ fn a_history_from_before_the_column_still_opens_the_way_the_store_opens_it() {
         .expect("asked");
     assert_eq!(indexed, 1);
 }
+
+#[test]
+fn a_history_from_before_the_pin_order_numbers_what_was_already_pinned() {
+    let db = Connection::open_in_memory().expect("memory");
+    create(&db).expect("schema");
+    db.execute_batch(
+        "DROP INDEX IF EXISTS items_by_pin;
+         ALTER TABLE items DROP COLUMN pinned_rank;
+         PRAGMA user_version = 7;",
+    )
+    .expect("as version 7 left it");
+    db.execute(
+        "INSERT INTO items (uuid, created_at, modified_at, updated_at, content_hash, pinned)
+         VALUES ('older', 100, 100, 100, 1, 1), ('newer', 200, 200, 200, 2, 1),
+                ('loose', 300, 300, 300, 3, 0)",
+        [],
+    )
+    .expect("rows");
+
+    migrate(&db).expect("migrated");
+
+    let version: u32 = db
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .expect("queried");
+    assert_eq!(version, SCHEMA_VERSION);
+    let ranks: Vec<(String, Option<i64>)> = {
+        let mut stmt = db
+            .prepare("SELECT uuid, pinned_rank FROM items ORDER BY id")
+            .expect("asked");
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("rows")
+            .map(|row| row.expect("row"))
+            .collect()
+    };
+    assert_eq!(
+        ranks,
+        vec![
+            ("older".into(), Some(1)),
+            ("newer".into(), Some(2)),
+            ("loose".into(), None),
+        ]
+    );
+}
+
+#[test]
+fn a_history_from_before_the_pin_order_still_opens_the_way_the_store_opens_it() {
+    let db = Connection::open_in_memory().expect("memory");
+    create(&db).expect("schema");
+    db.execute_batch(
+        "DROP INDEX IF EXISTS items_by_pin;
+         ALTER TABLE items DROP COLUMN pinned_rank;
+         PRAGMA user_version = 7;",
+    )
+    .expect("as version 7 left it");
+    db.execute(
+        "INSERT INTO items (uuid, created_at, modified_at, updated_at, content_hash, pinned)
+         VALUES ('older', 100, 100, 100, 1, 1), ('newer', 200, 200, 200, 2, 1),
+                ('loose', 300, 300, 300, 3, 0)",
+        [],
+    )
+    .expect("rows");
+
+    create(&db).expect("the tables are created over a history that lacks the column");
+    migrate(&db).expect("migrated");
+
+    let indexed: i64 = db
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'items_by_pin'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("asked");
+    assert_eq!(indexed, 1);
+    let ranks: Vec<(String, Option<i64>)> = {
+        let mut stmt = db
+            .prepare("SELECT uuid, pinned_rank FROM items ORDER BY id")
+            .expect("asked");
+        stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("rows")
+            .map(|row| row.expect("row"))
+            .collect()
+    };
+    assert_eq!(
+        ranks,
+        vec![
+            ("older".into(), Some(1)),
+            ("newer".into(), Some(2)),
+            ("loose".into(), None),
+        ]
+    );
+}

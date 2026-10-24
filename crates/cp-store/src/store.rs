@@ -35,6 +35,7 @@ pub struct Listed {
     pub last_used_at: Option<i64>,
     pub broken_since: Option<i64>,
     pub pinned: bool,
+    pub pinned_rank: Option<i64>,
     pub group: String,
     pub snippet: Option<Snippet>,
 }
@@ -83,7 +84,6 @@ pub struct Page {
 }
 
 pub const TOUCHED: &str = "MAX(items.modified_at, COALESCE(items.last_used_at, 0))";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Order {
     #[default]
@@ -686,14 +686,19 @@ impl Store {
         let rows = self.rows_of(item)?;
         let modified = more.modified_at.unwrap_or(created_at).max(created_at);
         let touched = more.touched_at.unwrap_or(modified);
+        let pinned_rank = more.pinned.then_some(
+            more.pinned_rank
+                .filter(|rank| *rank > 0)
+                .map_or_else(|| self.next_pinned_rank(), Ok)?,
+        );
         let point = Point::open(&self.db, "carry")?;
         self.db.execute(
             "INSERT INTO items (uuid, kind, preview_text, created_at, modified_at, updated_at,
                                 content_hash, search_text, app_source, search_app,
-                                label, search_label, card_color, pinned, paste_count,
+                                label, search_label, card_color, pinned, pinned_rank, paste_count,
                                 broken_since, last_used_at, came_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?16, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?17,
-                     ?18)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?17, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+                     ?18, ?19)",
             params![
                 uuid,
                 kind,
@@ -708,6 +713,7 @@ impl Store {
                 more.label.map(fold).unwrap_or_default(),
                 more.color,
                 i64::from(more.pinned),
+                pinned_rank,
                 more.pastes.max(0),
                 more.broken,
                 touched,
@@ -933,14 +939,6 @@ impl Store {
         Ok(())
     }
 
-    pub fn set_pinned(&self, id: i64, pinned: bool, at: i64) -> Result<()> {
-        self.db.execute(
-            "UPDATE items SET pinned = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, i64::from(pinned), at],
-        )?;
-        Ok(())
-    }
-
     pub fn set_thumb(&self, id: i64, path: Option<&str>, at: i64) -> Result<()> {
         self.db.execute(
             "UPDATE items SET thumb_path = ?2, updated_at = ?3 WHERE id = ?1",
@@ -1004,7 +1002,12 @@ impl Store {
         let Some(mut clauses) = Clauses::of(filter, &terms, true, true) else {
             return Ok(Page::default());
         };
-        let key = filter.order.key();
+        let pinned_order = pin::pins_in_their_place(filter);
+        let key = if pinned_order {
+            pin::PINNED_RANK
+        } else {
+            filter.order.key()
+        };
         let rank = rank_of(filter, &terms);
         let resumed = after.is_some();
         if let Some(cursor) = after {
@@ -1018,6 +1021,10 @@ impl Store {
                 let at: f64 = cursor.rank.parse().unwrap_or(f64::MIN);
                 clauses.bound.push(Box::new(at));
                 clauses.bound.push(Box::new(at));
+            } else if pinned_order {
+                clauses
+                    .conditions
+                    .push(format!("({key} > ? OR ({key} = ? AND items.id > ?))"));
             } else {
                 clauses
                     .conditions
@@ -1029,6 +1036,7 @@ impl Store {
         }
         let sql = match &rank {
             Some(rank) => ranked_sql(&clauses, key, rank, resumed),
+            None if pinned_order => pin::pinned_page_sql(&clauses, key),
             None => page_sql(&clauses, key),
         };
         let fetch = i64::try_from(limit).map_or(i64::MAX, |limit| limit.saturating_add(1));
@@ -1036,8 +1044,8 @@ impl Store {
 
         let mut stmt = self.db.prepare(&sql)?;
         let rows = stmt.query_map(params_from_iter(clauses.bound.iter()), |row| {
-            let ocr: String = row.get(13)?;
-            let whole: String = row.get(15)?;
+            let ocr: String = row.get(14)?;
+            let whole: String = row.get(16)?;
             let mut listed = Listed {
                 id: row.get(0)?,
                 modified_at: row.get(1)?,
@@ -1054,17 +1062,22 @@ impl Store {
                 last_used_at: row.get(10)?,
                 broken_since: row.get(11)?,
                 pinned: row.get::<_, i64>(12)? == 1,
-                group: row.get(16)?,
+                pinned_rank: row.get(13)?,
+                group: row.get(17)?,
                 snippet: None,
             };
             listed.snippet = snippet_of(&listed, &whole, &ocr, &terms);
-            let key = match filter.order {
-                Order::ByGroup => row.get::<_, String>(14)?,
-                Order::Recent | Order::MostPasted | Order::LastUsed => {
-                    row.get::<_, i64>(14)?.to_string()
+            let key = if pinned_order {
+                row.get::<_, i64>(15)?.to_string()
+            } else {
+                match filter.order {
+                    Order::ByGroup => row.get::<_, String>(15)?,
+                    Order::Recent | Order::MostPasted | Order::LastUsed => {
+                        row.get::<_, i64>(15)?.to_string()
+                    }
                 }
             };
-            Ok((listed, row.get::<_, f64>(17)?, key))
+            Ok((listed, row.get::<_, f64>(18)?, key))
         })?;
         let mut keyed: Vec<(Listed, f64, String)> = rows.collect::<rusqlite::Result<_>>()?;
         let more = keyed.len() > limit;
@@ -1207,13 +1220,14 @@ pub struct More<'a> {
     pub label: Option<&'a str>,
     pub color: i64,
     pub pinned: bool,
+    pub pinned_rank: Option<i64>,
     pub pastes: i64,
     pub broken: Option<i64>,
     pub meta: &'a [(String, String)],
     pub jobs: &'a [&'a str],
 }
 
-struct Point<'a> {
+pub(crate) struct Point<'a> {
     db: &'a Connection,
     name: &'static str,
     open: bool,
@@ -1269,7 +1283,7 @@ fn page_columns() -> String {
         "items.id, items.modified_at, items.created_at, items.kind,
          SUBSTR(items.preview_text, 1, {PREVIEW_CHARS}), items.app_source, items.label,
          items.card_color, items.thumb_path, items.paste_count, items.last_used_at,
-         items.broken_since, items.pinned"
+         items.broken_since, items.pinned, items.pinned_rank"
     )
 }
 
@@ -1435,6 +1449,11 @@ pub use upkeep::{A_DAY, Policy, Swept};
 mod glance;
 
 pub use glance::Glance;
+
+#[path = "store_pin.rs"]
+mod pin;
+
+pub use pin::{PinMove, pins_in_their_place};
 
 #[cfg(test)]
 #[path = "store_test.rs"]

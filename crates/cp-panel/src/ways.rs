@@ -1,10 +1,12 @@
 use crate::layout::Layout;
+use cp_core::tongue::Tongue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Way {
     pub key: &'static str,
     pub es: &'static str,
     pub en: &'static str,
+    pub zh: &'static str,
     pub recent: bool,
     pub plain: bool,
 }
@@ -13,6 +15,7 @@ const KEYS: Way = Way {
     key: "keys",
     es: "Claves",
     en: "Keys",
+    zh: "键",
     recent: false,
     plain: false,
 };
@@ -20,6 +23,7 @@ const RAW: Way = Way {
     key: "raw",
     es: "Crudo",
     en: "Raw",
+    zh: "原文",
     recent: false,
     plain: true,
 };
@@ -27,6 +31,7 @@ const GRID: Way = Way {
     key: "grid",
     es: "Rejilla",
     en: "Grid",
+    zh: "网格",
     recent: false,
     plain: false,
 };
@@ -34,6 +39,7 @@ const ROWS: Way = Way {
     key: "rows",
     es: "Lista",
     en: "List",
+    zh: "列表",
     recent: false,
     plain: false,
 };
@@ -41,6 +47,7 @@ const COVER: Way = Way {
     key: "cover",
     es: "Carátula",
     en: "Cover",
+    zh: "封面",
     recent: false,
     plain: false,
 };
@@ -48,6 +55,7 @@ const WAVE: Way = Way {
     key: "wave",
     es: "Onda",
     en: "Wave",
+    zh: "波形",
     recent: false,
     plain: false,
 };
@@ -55,6 +63,7 @@ const TIGHT: Way = Way {
     key: "tight",
     es: "Compacto",
     en: "Compact",
+    zh: "紧凑",
     recent: false,
     plain: true,
 };
@@ -62,6 +71,7 @@ const BY_GROUP: Way = Way {
     key: "by-group",
     es: "Por grupo",
     en: "By group",
+    zh: "按分组",
     recent: false,
     plain: false,
 };
@@ -69,6 +79,7 @@ const NEWEST: Way = Way {
     key: "newest",
     es: "Recientes",
     en: "Newest",
+    zh: "最新",
     recent: true,
     plain: false,
 };
@@ -110,8 +121,8 @@ pub fn chosen(layout: Layout, key: &str) -> Way {
         .unwrap_or(NEWEST)
 }
 
-pub fn label_of(way: Way, english: bool) -> &'static str {
-    crate::say::pick_in(english, way.es, way.en)
+pub fn label_of(way: Way, tongue: Tongue) -> &'static str {
+    tongue.pick(way.es, way.en, way.zh)
 }
 
 #[cfg(test)]

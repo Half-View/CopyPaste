@@ -1,0 +1,182 @@
+import { Theme } from "theme.slint";
+import { Words } from "words.slint";
+
+export component Unlock inherits Window {
+    width: 360px;
+    height: 320px;
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.panel;
+    default-font-family: Theme.font;
+    title: "CoPanda";
+
+    in-out property <string> secret;
+    in-out property <bool> busy: false;
+    in-out property <bool> recover: false;
+    in property <string> trouble;
+    callback submitted();
+    callback turned-off();
+    callback cancelled();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 14px;
+
+        Text {
+            text: Words.unlock-title;
+            color: Theme.body;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        Text {
+            text: Words.unlock-why;
+            color: Theme.muted;
+            font-size: Theme.fs-body;
+            wrap: word-wrap;
+        }
+
+        field-box := Rectangle {
+            height: 34px;
+            border-radius: Theme.radius-control;
+            background: Theme.field;
+            border-width: 1px;
+            border-color: field.has-focus ? Theme.focus : Theme.field-border;
+            animate border-color { duration: 100ms; }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                field := TextInput {
+                    width: parent.width;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    text <=> root.secret;
+                    input-type: password;
+                    color: Theme.body;
+                    font-size: Theme.fs-body;
+                    single-line: true;
+                    enabled: !root.busy;
+                    init => { self.focus(); }
+                    accepted => {
+                        if (!root.busy) {
+                            root.submitted();
+                        }
+                    }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            if (!root.busy) {
+                                root.cancelled();
+                            }
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+        }
+
+        if root.trouble != "" : Text {
+            text: root.trouble;
+            color: Theme.danger;
+            font-size: Theme.fs-caption;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+
+            TouchArea {
+                width: 72px;
+                height: 28px;
+                enabled: !root.busy;
+                clicked => { root.cancelled(); }
+                Rectangle {
+                    background: Theme.field;
+                    border-radius: 6px;
+                    border-width: 1px;
+                    border-color: Theme.field-border;
+                    opacity: root.busy ? 0.55 : 1.0;
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: Words.unlock-cancel;
+                        color: Theme.muted;
+                        font-size: Theme.fs-caption;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            TouchArea {
+                width: 88px;
+                height: 28px;
+                enabled: !root.busy;
+                clicked => { root.submitted(); }
+                Rectangle {
+                    background: Theme.accent;
+                    border-radius: 6px;
+                    opacity: root.busy ? 0.55 : 1.0;
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.busy ? Words.unlock-wait : Words.unlock-go;
+                        color: Theme.panel;
+                        font-size: Theme.fs-caption;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        TouchArea {
+            height: 22px;
+            enabled: !root.busy;
+            clicked => { root.recover = !root.recover; }
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: Words.unlock-forgot;
+                color: Theme.muted;
+                font-size: Theme.fs-caption;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        if root.recover : VerticalLayout {
+            spacing: 10px;
+            Text {
+                text: Words.unlock-forgot-why;
+                color: Theme.muted;
+                font-size: Theme.fs-caption;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                TouchArea {
+                    width: 120px;
+                    height: 28px;
+                    enabled: !root.busy;
+                    clicked => { root.turned-off(); }
+                    Rectangle {
+                        background: Theme.accent;
+                        border-radius: 6px;
+                        opacity: root.busy ? 0.55 : 1.0;
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: root.busy ? Words.unlock-wait : Words.unlock-turn-off;
+                            color: Theme.panel;
+                            font-size: Theme.fs-caption;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

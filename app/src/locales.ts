@@ -3,6 +3,46 @@ const ES = {
   railHistory: "Historial",
   railKeys: "Atajos de teclado",
   railBackup: "Copia de seguridad",
+  railPrivacy: "Privacidad",
+  bandLock: "Bloqueo del panel",
+  bandLockChange: "Cambiar contraseñas",
+  lockOn: "Pedir contraseña",
+  lockOnWhy:
+    "Al abrir el panel, al bloquear el PC o tras un rato de inactividad, hay que desbloquear.",
+  lockUnlock: "Contraseña de desbloqueo",
+  lockUnlockWhy: "La usas cada vez que se pide desbloquear",
+  lockRecovery: "Contraseña de recuperación",
+  lockRecoveryWhy:
+    "También abre el panel y permite cambiar o quitar el bloqueo; guárdala aparte",
+  lockPassword: "Contraseña actual",
+  lockPasswordWhy: "La de desbloqueo o la de recuperación",
+  lockOpen: "Desbloquear",
+  lockOpenWhy:
+    "Desbloquea el panel y los ajustes; tras bloquear el PC hay que volver a desbloquear",
+  lockGateTitle: "Desbloquear",
+  lockGateWhy: "Contraseña de desbloqueo o de recuperación",
+  lockForgotUnlock: "¿Olvidaste la de desbloqueo?",
+  lockForgotWhy: "Escribe la de recuperación arriba y cierra el bloqueo, o desbloquea con ella.",
+  lockTurnOff: "Quitar el bloqueo",
+  lockIdle: "Pedir de nuevo tras",
+  lockIdleWhy: "Tras este tiempo sin usar el PC, el panel pide la contraseña otra vez",
+  lockIdleMinutes: "{n} min",
+  lockNewUnlock: "Nueva contraseña de desbloqueo",
+  lockNewUnlockWhy: "Confirma con la contraseña actual arriba",
+  lockNewRecovery: "Nueva contraseña de recuperación",
+  lockNewRecoveryWhy: "Confirma con la contraseña actual arriba",
+  lockSaveUnlock: "Guardar contraseña de desbloqueo",
+  lockSaveRecovery: "Guardar contraseña de recuperación",
+  lockNeedBoth: "Escribe la de desbloqueo y la de recuperación",
+  lockNeedPassword: "Escribe la contraseña actual para continuar",
+  lockNeedUnlock: "Desbloquea primero para continuar",
+  lockBadPassword: "Esa contraseña no es correcta",
+  lockSamePasswords: "La de desbloqueo y la de recuperación deben ser distintas",
+  lockEmptyPassword: "La contraseña no puede estar vacía",
+  lockAlready: "El bloqueo del panel ya está activo",
+  lockDamaged: "El archivo de bloqueo está dañado",
+  lockFile: "No se pudo guardar el bloqueo del panel",
+  lockUnknown: "No se pudo cambiar el bloqueo del panel",
   railAbout: "Acerca de",
   railSections: "Secciones",
   updateGoTo: "Ver la {one} disponible",
@@ -46,6 +86,8 @@ const ES = {
   lookReset: "Restablecer la apariencia",
 
   chromeMinimise: "Minimizar",
+  chromeMaximise: "Maximizar",
+  chromeRestore: "Restaurar",
   chromeClose: "Cerrar",
 
   readyTitle: "CoPanda está listo",
@@ -169,6 +211,10 @@ const ES = {
   failedDrop: "No se pudieron borrar los datos de CopyPaste 2",
   failedEmpty: "No se pudo vaciar el historial",
   inTheLog: "el registro dice por qué",
+  failNotBackup: "ese archivo no es una copia de CoPanda",
+  failBusy: "ya hay una copia o una migración en curso",
+  failLocked: "el historial seguía ocupado; vuelve a intentarlo",
+  failNewer: "esa copia es de una versión más nueva",
   formerCame: "Llegaron {one}",
   formerCameOn: "Ya lo trajiste el {one}",
   formerStillHere: "{one} de CopyPaste 2 siguen aquí",
@@ -367,6 +413,46 @@ const EN: Record<keyof Said, string> = {
   railHistory: "History",
   railKeys: "Keyboard shortcuts",
   railBackup: "Backup",
+  railPrivacy: "Privacy",
+  bandLock: "Panel lock",
+  bandLockChange: "Change passwords",
+  lockOn: "Require a password",
+  lockOnWhy:
+    "Unlock is required when the panel opens, when the PC locks, or after idle time.",
+  lockUnlock: "Unlock password",
+  lockUnlockWhy: "Used whenever unlock is required",
+  lockRecovery: "Recovery password",
+  lockRecoveryWhy:
+    "Also unlocks the panel and can change or turn off the lock; keep it somewhere safe",
+  lockPassword: "Current password",
+  lockPasswordWhy: "Unlock or recovery",
+  lockOpen: "Unlock",
+  lockOpenWhy:
+    "Unlocks the panel and settings; after the PC locks you must unlock again",
+  lockGateTitle: "Unlock",
+  lockGateWhy: "Unlock or recovery password",
+  lockForgotUnlock: "Forgot the unlock password?",
+  lockForgotWhy: "Enter the recovery password above, then turn the lock off — or unlock with it.",
+  lockTurnOff: "Turn off the lock",
+  lockIdle: "Ask again after",
+  lockIdleWhy: "After this much idle time, the panel asks for the password again",
+  lockIdleMinutes: "{n} min",
+  lockNewUnlock: "New unlock password",
+  lockNewUnlockWhy: "Confirm with the current password above",
+  lockNewRecovery: "New recovery password",
+  lockNewRecoveryWhy: "Confirm with the current password above",
+  lockSaveUnlock: "Save unlock password",
+  lockSaveRecovery: "Save recovery password",
+  lockNeedBoth: "Enter both the unlock and recovery passwords",
+  lockNeedPassword: "Enter the current password to continue",
+  lockNeedUnlock: "Unlock first to continue",
+  lockBadPassword: "That password is not correct",
+  lockSamePasswords: "Unlock and recovery passwords must be different",
+  lockEmptyPassword: "A password must not be empty",
+  lockAlready: "Panel lock is already on",
+  lockDamaged: "The lock file is damaged",
+  lockFile: "The panel lock could not be saved",
+  lockUnknown: "The panel lock could not be changed",
   railAbout: "About",
   railSections: "Sections",
   updateGoTo: "See {one}, available now",
@@ -410,6 +496,8 @@ const EN: Record<keyof Said, string> = {
   lookReset: "Reset the appearance",
 
   chromeMinimise: "Minimise",
+  chromeMaximise: "Maximise",
+  chromeRestore: "Restore",
   chromeClose: "Close",
 
   readyTitle: "CoPanda is ready",
@@ -533,6 +621,10 @@ const EN: Record<keyof Said, string> = {
   failedDrop: "The CopyPaste 2 data could not be deleted",
   failedEmpty: "The history could not be emptied",
   inTheLog: "the log says why",
+  failNotBackup: "that file is not a CoPanda backup",
+  failBusy: "a backup or migration is already under way",
+  failLocked: "the history was still busy; try again",
+  failNewer: "that backup is from a newer version",
   formerCame: "{one} came over",
   formerCameOn: "You brought it over on {one}",
   formerStillHere: "{one} from CopyPaste 2 are still here",
@@ -723,15 +815,394 @@ const EN: Record<keyof Said, string> = {
   welcomeShowAgain: "Show the welcome again",
 };
 
+const ZH: Record<keyof Said, string> = {
+  railGeneral: "通用",
+  railHistory: "历史",
+  railKeys: "键盘快捷键",
+  railBackup: "备份",
+  railPrivacy: "隐私",
+  bandLock: "面板锁定",
+  bandLockChange: "修改密码",
+  lockOn: "需要密码",
+  lockOnWhy: "打开面板、锁定电脑或空闲超时后，都需要再输入密码解锁。",
+  lockUnlock: "解锁密码",
+  lockUnlockWhy: "每次需要解锁时使用",
+  lockRecovery: "恢复密码",
+  lockRecoveryWhy: "也可用于解锁、改密或关闭锁定；请单独妥善保存",
+  lockPassword: "当前密码",
+  lockPasswordWhy: "解锁密码或恢复密码",
+  lockOpen: "解锁",
+  lockOpenWhy: "解锁面板与设置；锁定电脑后需再次解锁",
+  lockGateTitle: "解锁",
+  lockGateWhy: "解锁密码或恢复密码",
+  lockForgotUnlock: "忘记了解锁密码？",
+  lockForgotWhy: "在上方输入恢复密码后可关闭锁定，或直接用它解锁。",
+  lockTurnOff: "关闭锁定",
+  lockIdle: "空闲后再次要求",
+  lockIdleWhy: "空闲超过此时长后，面板会再次要求输入密码",
+  lockIdleMinutes: "{n} 分钟",
+  lockNewUnlock: "新解锁密码",
+  lockNewUnlockWhy: "需先填写上方当前密码",
+  lockNewRecovery: "新恢复密码",
+  lockNewRecoveryWhy: "需先填写上方当前密码",
+  lockSaveUnlock: "保存解锁密码",
+  lockSaveRecovery: "保存恢复密码",
+  lockNeedBoth: "请同时填写解锁密码和恢复密码",
+  lockNeedPassword: "请填写当前密码后再继续",
+  lockNeedUnlock: "请先解锁后再继续",
+  lockBadPassword: "密码不正确",
+  lockSamePasswords: "解锁密码与恢复密码必须不同",
+  lockEmptyPassword: "密码不能为空",
+  lockAlready: "面板锁定已开启",
+  lockDamaged: "锁定文件已损坏",
+  lockFile: "无法保存面板锁定",
+  lockUnknown: "无法更改面板锁定",
+  railAbout: "关于",
+  railSections: "分区",
+  updateGoTo: "查看可用的 {one}",
+  updateWaiting: "有新版本",
+  railLook: "外观",
+  bandTheme: "主题和颜色",
+  bandText: "文本",
+  bandCards: "卡片",
+  accent: "强调色",
+  accentWhy: "标出选中的卡片，以及搜索找到的内容",
+  accentIndigo: "靛蓝",
+  accentBlue: "蓝",
+  accentTeal: "青绿",
+  accentGreen: "绿",
+  accentAmber: "琥珀",
+  accentRose: "玫瑰",
+  byDefault: "默认",
+  size: "大小",
+  sizeWhy: "连同文字一起放大或缩小整个面板",
+  sizeSmall: "小",
+  sizeNormal: "正常",
+  sizeLarge: "大",
+  sizeLarger: "更大",
+  font: "字体",
+  fontWhy: "卡片上文字所用的字体",
+  codeFont: "代码字体",
+  codeFontWhy: "代码和 JSON 片段所用的字体",
+  density: "卡片高度",
+  densityWhy: "收起的卡片显示几行文字；代码最多两行",
+  densityCompact: "紧凑",
+  densityNormal: "正常",
+  densityComfortable: "宽松",
+  preview: "预览",
+  previewKind: "文本",
+  previewCode: "代码",
+  previewAge: "2 分钟前",
+  previewSearch: "搜索，或用 # 筛选",
+  previewToday: "今天",
+  previewText:
+    "周四的发布定在 10:00。开会前先看一遍清单，缺了什么告诉我。发布之后，第一个小时留意日志，并在频道里留一句你看到的情况，就算一切顺利也写上。",
+  lookReset: "恢复默认外观",
+  chromeMinimise: "最小化",
+  chromeMaximise: "最大化",
+  chromeRestore: "还原",
+  chromeClose: "关闭",
+  readyTitle: "CoPanda 已就绪",
+  readyWatching: "正在照看你的剪贴板",
+  readySaved: "已保存",
+  readyToday: "今天",
+  readyPinned: "已置顶",
+  readyOnDisk: "占用空间",
+  readyEmpty: "还没有保存任何内容。复制一些东西，它就会出现在这里。",
+  readyOpenWith: "用这个打开",
+  readyShow: "查看历史",
+  readySettings: "设置",
+  bandTongue: "语言",
+  bandDoes: "行为",
+  tongue: "语言",
+  tongueWhy: "跟随你的电脑，除非你另外选择",
+  tongueTheirs: "跟随系统",
+  look: "主题",
+  lookWhy: "浅色、深色，或跟随你的电脑",
+  lookTheirs: "跟随系统",
+  lookLight: "浅色",
+  lookDark: "深色",
+  wake: "登录时启动",
+  wakeWhy: "登录后打开 CoPanda，并在托盘里等候",
+  wakeTheirs: "Windows 已关闭 CoPanda 的开机启动。请到「设置 › 应用 › 启动」里打开。",
+  wakeManaged: "Windows 在管理 CoPanda 的开机启动。请到「设置 › 应用 › 启动」里更改。",
+  keys: "面板快捷键",
+  keysWhy: "在任何地方按下：你选中的内容会粘贴到你正在输入的地方",
+  keysChange: "更改",
+  keysAsk: "按下你想用的组合键",
+  keysStop: "保持原样",
+  panelTrouble: "面板没有在工作：{one}。在解决之前，复制的内容不会被保存",
+  panelNotice: "面板提示：{one}。你复制的内容仍在保存",
+  panelUnstarted: "无法启动",
+  panelHistoryReplaced: "历史已损坏，已重新开始一份",
+  panelHistoryUnopened: "无法打开历史",
+  panelUndrawn: "无法绘制",
+  panelUnwatched: "没有在监视剪贴板",
+  panelUnemptied: "无法清空历史",
+  panelClipboardDenied: "系统不允许 CoPanda 读取剪贴板",
+  panelStopped: "已停止监视剪贴板",
+  panelUnsteady: "无法保持打开；请重启 CoPanda",
+  panelUnanswering: "没有响应",
+  panelUnknown: "出了点问题",
+  keysTaken: "另一个程序已经占用这个组合键，所以面板不会用它打开。可以改的时候再选一个",
+  keysFree: "这些现在空着：",
+  bandAnywhere: "任何地方",
+  keysAsCopied: "按复制时的样子粘贴",
+  keysAsCopiedWhy: "常用的那个：把最近一次复制的内容原样粘贴",
+  keysPlain: "粘贴为纯文本",
+  keysPlainWhy: "把最近一次复制的内容只作为文本粘贴，没有格式，也不打开面板",
+  keysForms: "粘贴为…",
+  keysFormsWhy: "在指针旁边显示最近一次内容的粘贴形式；用数字选择",
+  keysOff: "未设置",
+  keysSet: "设置",
+  keysClear: "移除",
+  keysTwice: "另一个 CoPanda 快捷键已经用了这个组合。请另选一个",
+  keysSystem: "这个组合是所有应用的复制、剪切或粘贴。请另选一个",
+  keysTakenPaste: "另一个程序已经占用这个组合键，所以这个快捷键不会响应。可以改的时候再选一个",
+  keysTable: "面板响应的按键",
+  keysTableWhy: "面板打开时，这些键会起作用",
+  hides: "点到别处时隐藏",
+  hidesWhy: "一点到别的窗口，面板就自己离开",
+  bandKeeps: "保存什么",
+  keeps: "保留",
+  keepsWhy: "更早的内容会自动删除。置顶的内容永不过期",
+  keepsDays: "{one} 天",
+  keepsForever: "永久",
+  quota: "历史占用空间",
+  quotaWhy: "到达上限时，最旧的会被删掉，不论是什么；置顶的会留下",
+  quotaNone: "不限制",
+  quotaUsed: "历史占用了 {two} 中的 {one}",
+  quotaNear: "到达上限时，会去掉最旧且未置顶的内容。你可以提高上限，或把重要的置顶",
+  bandWhere: "你的数据",
+  where: "数据文件夹",
+  whereUnknown: "无法找到",
+  whereOpen: "打开文件夹",
+  empty: "清空历史",
+  emptyWhy: "删除所有复制的内容，保留你置顶的。此操作无法撤销",
+  emptyDo: "清空",
+  emptySure: "确定？",
+  emptyGone: "好了，历史已经清空",
+  bandCopies: "导出和导入",
+  out: "导出",
+  outWhy: "一个 .cpbackup 文件，包含全部内容：文本、图片和置顶项",
+  outDo: "导出…",
+  in: "导入",
+  inWhy: "把文件里的内容加进来。你已有的内容不会丢失",
+  inDo: "选择文件…",
+  bandFormer: "上一版本",
+  former: "CopyPaste 2 的数据",
+  formerNone: "这台电脑上已经没有了",
+  formerHas: "CopyPaste 2 里保存了 {one}",
+  formerKeepsStyles: "{one} 保留了样式，也就是第 2 版当时存下来的那些",
+  formerLosesPlain:
+    "其余的会以纯文本到来：第 2 版只保存了这些的文字，所以以前带样式粘贴的内容不再有样式。",
+  formerLosesPictures: "{one} 张图片已经不在磁盘上，到来时不会有内容",
+  formerLosesKept:
+    "{one} 比你保留的时间更早：带过来的那些一到达就会离开。想留下它们，请在设置里提高上限",
+  formerKeepsSecrets:
+    "第 2 版保存过一些今天不会再捕获的内容，比如密码管理器标为私密的东西。已经保存的，仍会一并过来。",
+  formerPanelRests: "历史迁移时面板会停下来，完成后自己回来。",
+  formerKeeps: "日期、置顶、标签、颜色、来自哪个应用，以及你粘贴了多少次，都会一起过来。",
+  formerDo: "把历史带过来",
+  formerBringing: "正在带来…",
+  formerCrossing: "正在带来 {one}…",
+  failedLook: "无法读取 CopyPaste 2 留下的内容",
+  failedOut: "无法写入这份副本",
+  failedIn: "无法导入文件里的内容",
+  failedCross: "无法带来 CopyPaste 2 的历史",
+  failedDrop: "无法删除 CopyPaste 2 的数据",
+  failedEmpty: "无法清空历史",
+  inTheLog: "原因写在日志里",
+  failNotBackup: "这个文件不是 CoPanda 备份",
+  failBusy: "已有备份或迁移正在进行",
+  failLocked: "历史库仍被占用，请再试一次",
+  failNewer: "这份备份来自更新的版本",
+  formerCame: "带来了 {one}",
+  formerCameOn: "你在 {one} 把它带了过来",
+  formerStillHere: "CopyPaste 2 的 {one} 还在这里",
+  formerGoneStays: "那之后你删掉的内容不会回来。",
+  formerAgainWhy: "再检查一次，只有在你提高保留时间，或加大留给图片的空间时，才会再带来内容。",
+  formerAgain: "再检查一次",
+  formerCameAlready: "{one} 本来就在这里",
+  formerCameRefused: "{one} 无法带来",
+  formerCameFlat: "{one} 没有图片",
+  formerCameSwept: "{one} 因你的保留时间而离开",
+  formerCameCrowded: "{one} 因你留给图片的空间而离开",
+  formerUnreadable: "无法读取：{one}",
+  formerStays: "CopyPaste 2 的内容不会被改动或删除：只读取，并留在原地。",
+  formerDrop: "删除 CopyPaste 2 的数据",
+  formerDropSure: "是的，删除",
+  formerDropWhy: "会删除它的历史、图片和设置。你复制过的文件不会被碰：那些是你的",
+  formerDropGone: "已删除：{one}",
+  formerDropFiles: "{one} 个文件",
+  aboutIs: "这是什么",
+  aboutWhat: "一个现代的剪贴板管理器，原生支持 Windows 和 macOS。",
+  aboutPrivacy: "你的历史留在这台电脑上，随时在手边。没有账号，没有遥测，没有订阅。",
+  badgeLocal: "全部本地",
+  badgeOpen: "开源",
+  badgeFree: "免费",
+  badgeQuiet: "没有云",
+  updateLook: "立即检查",
+  betaTake: "接收测试版",
+  betaWarns: "它们比正式版更早到达，也可能出错。你可以随时退出。",
+  supportTitle: "支持",
+  supportWhy: "CoPanda 免费，也会一直免费。如果它对你有用，这也帮它继续成长。",
+  supportStar: "给它一颗星",
+  supportRate: "在商店里评分",
+  supportSponsor: "赞助这个项目",
+  supportCoffee: "请我一杯咖啡",
+  otherTools: "其他工具",
+  toolTisty: "笔记、文档和任务，全部本地，文件不用它也能读",
+  toolLinkUnbound: "在打开链接的那一刻，选择用哪个浏览器打开",
+  toolLinkUnboundHere: "已安装 · 你的链接由它打开",
+  troubleTitle: "如果出了问题",
+  troubleWhat:
+    "报告把 CoPanda 的日志、版本，以及你用的 Windows 或 macOS，放进一个文件，并遮住你的用户名和个人文件夹。",
+  troubleNeverSent: "不会发送到任何地方",
+  troubleYours: "。它保存在你选择的位置，只有你想附上时才附上。",
+  troubleReport: "保存报告…",
+  troubleLog: "打开日志",
+  reportSaved: "报告已保存。",
+  reportShow: "在文件夹中显示",
+  reportRefused: "无法保存报告",
+  reportShowRefused: "找不到当时保存报告的位置",
+  logRefused: "无法打开日志文件夹",
+  aboutRepo: "仓库",
+  aboutAlternative: "AlternativeTo",
+  aboutNotices: "第三方声明",
+  noticesRefused: "无法读取第三方声明",
+  aboutLicences: "许可证文本",
+  licencesRefused: "无法读取许可证文本",
+  linkRefused: "无法打开 {one}",
+  tryAgain: "重试",
+  updateNone: "你已经是最新版本",
+  updateWhen: "每天查看一次，你要求时也会查看",
+  updateThere: "版本 {one} 已经发布",
+  updateTake: "它会下载、安装，然后 CoPanda 自己重启",
+  updateMove: "要安装它，把 CoPanda 拖到「应用程序」并从那里打开",
+  updateDo: "更新",
+  updateGetting: "正在下载…",
+  updateStore: "由 Microsoft Store 处理",
+  updateStoreWhy: "新版本通过认证后，由它安装",
+  updateOffline: "现在无法检查。请查看网络连接后再试。",
+  updateUnreadable: "无法读取版本信息。请稍后再试。",
+  updatePublishing: "这个版本还在发布。请过几分钟再试。",
+  updateGone: "那个版本已经不可用。请再检查一次。",
+  updateFailed: "未能完成更新。请再试一次；如果仍然失败，请从网站下载。",
+  updateBusy: "已经有一次更新在进行。",
+  aboutPrivacyLink: "隐私",
+  keysFormer: "在 CopyPaste 2 里是 Ctrl + Alt + C",
+  wakeTheirsMac: "请在「系统设置 › 通用 › 登录项」里允许 CoPanda",
+  trust: "粘贴权限",
+  trustWhy: "macOS 会先征求你的许可，CoPanda 才能在你所在的窗口里输入",
+  trustGranted: "已允许：你选中的内容会自动粘贴",
+  trustMissing: "没有它，你选中的内容会留在剪贴板上，由你自己粘贴",
+  trustAsk: "授予",
+  trustOpen: "打开系统设置",
+  clipboardDenied:
+    "macOS 不允许 CoPanda 读取剪贴板：请在「系统设置 › 隐私与安全性 › 从其他 App 粘贴」里允许",
+  clipboardAsks: "macOS 可能会询问 CoPanda 能否读取剪贴板：请回答「允许」，这样它才能保存你的复制",
+  trustSecure: "有一个密码框开着：在此期间，没有程序能替你粘贴",
+  outDone: "已保存：{one}",
+  outMissing: "{one} 没有带上内容",
+  outPlain: "这个文件里的历史没有加密：请把它放在你会存放历史本身的地方",
+  inRefused: "{one} 无法导入",
+  inElsewhere: "它来自另一个系统：有些内容粘贴时可能不一样",
+  inDone: "导入了 {one}",
+  inAlready: "{one} 本来就在这里，没有重复",
+  inNothing: "文件里的内容这里都已经有了",
+  busy: "请稍候…",
+  itemOne: "1 项",
+  itemMany: "{one} 项",
+  welcomeHello: "你的剪贴板，有记忆",
+  welcomeHelloWhy:
+    "CoPanda 保存你复制的内容（文本、图片、链接和文件），需要时就在手边。一分钟看完基本用法。",
+  welcomeLocal: "全部留在你的电脑上",
+  welcomeNoAccount: "没有账号",
+  welcomeNoTracking: "没有追踪",
+  welcomeSkip: "跳过",
+  welcomeStart: "开始",
+  welcomeNext: "下一步",
+  welcomeSkipStep: "跳过这一步",
+  welcomeTryAgain: "再试一次",
+  welcomeStep: "第 {one} 步",
+  welcomeKeysOver: "1 · 快捷键",
+  welcomeKeysAloneOver: "快捷键",
+  welcomeKeysTitle: "现在试一下",
+  welcomeKeysWhy: "在任何应用里，这个组合键都会打开你的历史。",
+  welcomeKeysWaiting: "等你试一下…",
+  welcomeKeysWaitingWhy: "面板打开后我们就继续。要关掉它，按 Esc，或点到外面。",
+  welcomeKeysDone: "就是这样打开的",
+  welcomeKeysDoneWhy: "你可以随时在「设置 › 键盘快捷键」里更改。",
+  welcomeKeysTaken: "这个快捷键已被占用",
+  welcomeKeysTakenWhy: "这台电脑上另一个应用在用 {one}。从这些空着的里面选一个，我们来试。",
+  welcomeKeysTakenAlone: "这台电脑上另一个应用在用 {one}。请到「设置 › 键盘快捷键」里另选一个。",
+  welcomeKeysOwn: "你也可以在「设置 › 键盘快捷键」里设一个自己的。",
+  welcomeWhereOver: "2 · 在哪里找到它",
+  welcomeWhereTitle: "时钟旁边",
+  welcomeWhereWhy:
+    "CoPanda 住在系统托盘，右下角。如果看不到，看看隐藏图标的箭头；可以把它拖到任务栏上，一直看得见。",
+  welcomeWhereTitleMac: "在菜单栏里",
+  welcomeWhereWhyMac: "CoPanda 住在菜单栏，右上角。图标多的时候，它可能藏在屏幕刘海后面。",
+  welcomeClick: "单击",
+  welcomeClickDoes: "打开面板",
+  welcomeRightClick: "右键单击",
+  welcomeRightClickDoes: "设置和退出",
+  welcomeUseOver: "3 · 怎么用",
+  welcomeUseTitle: "最基本的",
+  welcomeUseWhy: "有这些就差不多了。其余的在设置里。",
+  welcomeUseType: "输入",
+  welcomeUseTypeDoes: "立刻搜索你的历史",
+  welcomeUseEnterDoes: "粘贴你选中的内容",
+  welcomeUsePlainDoes: "只粘贴文本，没有格式",
+  welcomeUseSettingsDoes: "打开设置",
+  welcomeAllKeys: "查看全部快捷键",
+  welcomeOpenSettings: "打开设置",
+  welcomeDone: "完成",
+  welcomeFormerOver: "你已经在用 3.0",
+  welcomeFormerTitle: "你以前的历史在等着",
+  welcomeFormerWhy: "我们找到了你在第 2 版里保存的内容。只导入一次，旧版本保持原样。",
+  welcomeFormerItems: "项",
+  welcomeFormerLabelled: "有名称或颜色",
+  welcomeFormerPictures: "张图片",
+  welcomeFormerLater: "如果你想从零开始，以后可以在「设置 › 备份」里导入。",
+  welcomeFormerNotNow: "以后再说",
+  welcomeFormerBring: "导入历史",
+  welcomeFormerBringing: "正在导入…",
+  welcomeFormerCame: "好了：{one} 已经在你的历史里。",
+  welcomeFormerFailed: "无法导入。你可以在「设置 › 备份」里再试。",
+  welcomeTrustOver: "开始之前",
+  welcomeTrustTitle: "一个权限，才能粘贴",
+  welcomeTrustWhy:
+    "要粘贴到你正在用的应用里，macOS 需要你允许 CoPanda。它不读取你输入的内容：只在你选择某项时发送 ⌘V。",
+  welcomeTrustStepOne: "1 · 我们打开「系统设置 › 隐私与安全性 › 辅助功能」",
+  welcomeTrustStepTwo: "2 · 在列表里打开 CoPanda",
+  welcomeTrustStepThree: "3 · 回到这里：我们会自动继续",
+  welcomeTrustWaiting: "正在等待权限…",
+  welcomeTrustWaitingWhy:
+    "在辅助功能里打开 CoPanda。如果它已经打开却没有响应，用 − 移除后再加一次。",
+  welcomeTrustDone: "好了，现在可以粘贴了",
+  welcomeTrustAsk: "允许",
+  welcomeTrustLater: "以后再说",
+  welcomeNewsOver: "新功能",
+  welcomeNewsTitle: "CoPanda 有更新",
+  welcomeNewsLine: "给你的剪贴板多一个帮手",
+  welcomeNewsAll: "查看全部版本",
+  welcomeNewsOk: "知道了",
+  welcomeShowAgain: "再次显示欢迎",
+};
+
 export type Binding = { id: string; keys: string; said: string; does: string };
 
 type Row = {
   id: string;
   keys: string;
   keysEn?: string;
+  keysZh?: string;
   mac?: string;
   es: string;
   en: string;
+  zh: string;
 };
 
 const PANEL_ROWS = [
@@ -741,6 +1212,7 @@ const PANEL_ROWS = [
     mac: "⏎",
     es: "pegar lo seleccionado",
     en: "paste what is selected",
+    zh: "粘贴选中的内容",
   },
   {
     id: "plain",
@@ -748,6 +1220,7 @@ const PANEL_ROWS = [
     mac: "⇧⏎",
     es: "pegar en plano",
     en: "paste as plain text",
+    zh: "粘贴为纯文本",
   },
   {
     id: "forms",
@@ -755,27 +1228,34 @@ const PANEL_ROWS = [
     mac: "⌥⏎  ·  ⌘⏎",
     es: "pegar como…",
     en: "paste as…",
+    zh: "粘贴为…",
   },
   {
     id: "move",
     keys: "Flechas",
     keysEn: "Arrows",
+    keysZh: "方向键",
     es: "moverse por la lista",
     en: "move through the list",
+    zh: "在列表中移动",
   },
   {
     id: "open-card",
     keys: "Clic",
     keysEn: "Click",
+    keysZh: "单击",
     es: "abrir la tarjeta; otro clic la cierra",
     en: "open the card; another click closes it",
+    zh: "打开卡片；再点一次就关上",
   },
   {
     id: "paste-card",
     keys: "Doble clic",
     keysEn: "Double click",
+    keysZh: "双击",
     es: "pegar esa tarjeta",
     en: "paste that card",
+    zh: "粘贴这张卡片",
   },
   {
     id: "cycle",
@@ -783,44 +1263,69 @@ const PANEL_ROWS = [
     mac: "⇥  ·  ⇧⇥",
     es: "recorrer los filtros",
     en: "step through the filters",
+    zh: "在筛选之间切换",
   },
   {
     id: "layers",
     keys: "Varios",
     keysEn: "Many",
+    keysZh: "多个",
     es: "el botón de capas: los clics suman tipos en vez de cambiarlos",
     en: "the layers button: clicks add kinds instead of swapping them",
+    zh: "图层按钮：点击是增加类型，而不是换成另一个",
   },
   {
     id: "tags",
     keys: "#imagen  ·  #carpeta",
     keysEn: "#image  ·  #folder",
+    keysZh: "#图片 · #文件夹",
     es: "filtrar por tipo desde el buscador",
     en: "filter by kind from the search box",
+    zh: "从搜索框按类型筛选",
   },
   {
     id: "drop-tag",
     keys: "Retroceso",
     keysEn: "Backspace",
+    keysZh: "退格",
     mac: "⌫",
     es: "quitar la última etiqueta",
     en: "drop the last tag",
+    zh: "去掉最后一个标签",
   },
   {
     id: "remove",
     keys: "Supr",
     keysEn: "Delete",
+    keysZh: "删除",
     mac: "⌘⌫",
     es: "borrar la seleccionada",
     en: "delete the selected one",
+    zh: "删除选中的那条",
   },
-  { id: "pin", keys: "Ctrl + P", mac: "⌘P", es: "anclar o desanclar", en: "pin or unpin" },
+  {
+    id: "pin",
+    keys: "Ctrl + P",
+    mac: "⌘P",
+    es: "anclar o desanclar",
+    en: "pin or unpin",
+    zh: "置顶或取消置顶",
+  },
+  {
+    id: "pin-slot",
+    keys: "1  ·  2  ·  …  ·  9",
+    mac: "1  ·  2  ·  …  ·  9",
+    es: "pegar el anclado 1–9 (sin buscar)",
+    en: "paste pinned 1–9 (when search is empty)",
+    zh: "粘贴置顶第 1–9 条（搜索为空时）",
+  },
   {
     id: "name",
     keys: "F2  ·  Ctrl + E",
     mac: "⌘E",
     es: "ponerle nombre a la seleccionada",
     en: "give the selected one a name",
+    zh: "给选中的那条起名",
   },
   {
     id: "open-out",
@@ -828,14 +1333,17 @@ const PANEL_ROWS = [
     mac: "⌘O",
     es: "abrir la seleccionada fuera",
     en: "open the selected one outside",
+    zh: "在外面打开选中的那条",
   },
   {
     id: "unfold",
     keys: "Flecha derecha",
     keysEn: "Right arrow",
+    keysZh: "右方向键",
     mac: "→",
     es: "abrir o cerrar la tarjeta",
     en: "open or close the card",
+    zh: "打开或关闭卡片",
   },
   {
     id: "views",
@@ -843,6 +1351,7 @@ const PANEL_ROWS = [
     mac: "⌘1  ·  ⌘2",
     es: "todo  ·  solo lo anclado",
     en: "everything  ·  only what is pinned",
+    zh: "全部 · 只看置顶",
   },
   {
     id: "kinds",
@@ -850,24 +1359,45 @@ const PANEL_ROWS = [
     mac: "⌘G  ·  ⌘T",
     es: "elegir el tipo",
     en: "choose the kind",
+    zh: "选择类型",
   },
-  { id: "settings", keys: "F1", mac: "⌘,", es: "abrir Ajustes", en: "open Settings" },
-  { id: "dismiss", keys: "Esc", es: "cerrar el panel", en: "close the panel" },
+  {
+    id: "settings",
+    keys: "F1",
+    mac: "⌘,",
+    es: "abrir Ajustes",
+    en: "open Settings",
+    zh: "打开设置",
+  },
+  { id: "dismiss", keys: "Esc", es: "cerrar el panel", en: "close the panel", zh: "关闭面板" },
 ] as const satisfies readonly Row[];
 
 type Which = (typeof PANEL_ROWS)[number]["id"];
 
+export type Tongue = "es" | "en" | "zh";
+
+const SAID: Record<Tongue, Record<keyof Said, string>> = { es: ES, en: EN, zh: ZH };
+
+let tongue: Tongue = "es";
 let now: Record<keyof Said, string> = ES;
 
 export function adopt(locale: string | null) {
-  const asked = locale ?? navigator.language;
-  const english = !asked.toLowerCase().startsWith("es");
-  now = english ? EN : ES;
-  document.documentElement.lang = english ? "en" : "es";
+  const asked = (locale ?? navigator.language).toLowerCase();
+  tongue = asked.startsWith("zh") ? "zh" : asked.startsWith("es") ? "es" : "en";
+  now = SAID[tongue];
+  document.documentElement.lang = tongue === "zh" ? "zh-Hans" : tongue;
 }
 
 export function inEnglish() {
-  return now === EN;
+  return tongue === "en";
+}
+
+export function tongueNow() {
+  return tongue;
+}
+
+export function numberLocale() {
+  return tongue === "zh" ? "zh-CN" : tongue === "en" ? "en" : "es";
 }
 
 export function t(key: keyof Said) {
@@ -881,7 +1411,7 @@ export function fill(key: keyof Said, one: string, two = "") {
 export function sized(bytes: number) {
   const gigabytes = bytes / 1024 ** 3;
   const [count, unit] = gigabytes >= 1 ? [gigabytes, "GB"] : [bytes / 1024 ** 2, "MB"];
-  const said = count.toLocaleString(inEnglish() ? "en" : "es", { maximumFractionDigits: 1 });
+  const said = count.toLocaleString(numberLocale(), { maximumFractionDigits: 1 });
   return `${said} ${unit}`;
 }
 
@@ -905,6 +1435,41 @@ export function panelTroubleSaid(key: string) {
   return fill(STILL_KEEPING.has(key) ? "panelNotice" : "panelTrouble", t(known));
 }
 
+const LOCK_SAID: Record<string, keyof Said> = {
+  "lock-bad-password": "lockBadPassword",
+  "lock-same-passwords": "lockSamePasswords",
+  "lock-empty-password": "lockEmptyPassword",
+  "lock-already": "lockAlready",
+  "lock-damaged": "lockDamaged",
+  "lock-file": "lockFile",
+  "lock-need-unlock": "lockNeedUnlock",
+};
+
+function lockCode(why: unknown): string {
+  if (typeof why === "string") {
+    return why;
+  }
+  if (why instanceof Error) {
+    return why.message;
+  }
+  if (why && typeof why === "object") {
+    const one = why as { message?: unknown; error?: unknown };
+    if (typeof one.message === "string") {
+      return one.message;
+    }
+    if (typeof one.error === "string") {
+      return one.error;
+    }
+  }
+  return String(why);
+}
+
+export function lockSaid(why: unknown) {
+  const key = lockCode(why).replace(/^Error:\s*/, "").trim();
+  const known = LOCK_SAID[key];
+  return known ? t(known) : t("lockUnknown");
+}
+
 export function items(count: number) {
   return count === 1 ? t("itemOne") : fill("itemMany", String(count));
 }
@@ -920,6 +1485,17 @@ const SPOKEN_ES: Record<string, string> = {
   "→": "Flecha derecha",
 };
 
+const SPOKEN_ZH: Record<string, string> = {
+  "⌘": "命令",
+  "⌥": "选项",
+  "⇧": "上档",
+  "⌃": "Control",
+  "⏎": "回车",
+  "⌫": "退格",
+  "⇥": "Tab",
+  "→": "右箭头",
+};
+
 const SPOKEN_EN: Record<string, string> = {
   "⌘": "Command",
   "⌥": "Option",
@@ -933,7 +1509,7 @@ const SPOKEN_EN: Record<string, string> = {
 
 // a screen reader says nothing at all for a cell that holds only glyphs
 export function spoken(keys: string): string {
-  const words = now === EN ? SPOKEN_EN : SPOKEN_ES;
+  const words = tongue === "en" ? SPOKEN_EN : tongue === "zh" ? SPOKEN_ZH : SPOKEN_ES;
   return [...keys]
     .map((one) => (words[one] ? ` ${words[one]} ` : one))
     .join("")
@@ -945,13 +1521,16 @@ function spelling(row: Row, mac: boolean): string {
   if (mac && row.mac) {
     return row.mac;
   }
-  return now === EN && row.keysEn ? row.keysEn : row.keys;
+  if (tongue === "zh" && row.keysZh) {
+    return row.keysZh;
+  }
+  return tongue === "en" && row.keysEn ? row.keysEn : row.keys;
 }
 
 export function panelKeys(mac: boolean): Binding[] {
   return PANEL_ROWS.map((row) => {
     const keys = spelling(row, mac);
-    return { id: row.id, keys, said: spoken(keys), does: now === EN ? row.en : row.es };
+    return { id: row.id, keys, said: spoken(keys), does: row[tongue] };
   });
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use cp_core::tongue::Tongue;
 
 #[test]
 fn the_general_view_has_no_second_control_to_offer() {
@@ -105,8 +106,9 @@ fn nothing_is_left_untranslated() {
             assert!(!way.es.is_empty(), "{} has no spanish", way.key);
             assert!(!way.en.is_empty(), "{} has no english", way.key);
             assert_ne!(way.es, way.en, "{} was left in one tongue", way.key);
-            assert_eq!(label_of(*way, false), way.es);
-            assert_eq!(label_of(*way, true), way.en);
+            assert_eq!(label_of(*way, Tongue::Spanish), way.es);
+            assert_eq!(label_of(*way, Tongue::English), way.en);
+            assert_eq!(label_of(*way, Tongue::Chinese), way.zh);
         }
     }
 }

@@ -375,6 +375,7 @@ fn grouped(group: &str) -> cp_store::Listed {
         last_used_at: None,
         broken_since: None,
         pinned: false,
+        pinned_rank: None,
         group: group.to_owned(),
         snippet: None,
     }
@@ -752,6 +753,28 @@ fn a_search_or_the_pinned_list_is_not_grouped_by_time() {
     assert!(
         !rows.row_data(0).expect("card").heads_group,
         "without a clock there is nothing to group by"
+    );
+}
+
+#[test]
+fn only_the_pinned_list_shows_hotkey_slots() {
+    let store = store_with(3);
+    for id in 1..=3 {
+        store.set_pinned(id, true, id).expect("pinned");
+    }
+    let pinned = Filter {
+        pinned_only: true,
+        ..Default::default()
+    };
+    let rows = Rows::open(store.clone(), pinned, 10, SIZES, false, None);
+    assert_eq!(rows.row_data(0).expect("first").slot, 1);
+    assert_eq!(rows.row_data(1).expect("second").slot, 2);
+    assert_eq!(rows.row_data(2).expect("third").slot, 3);
+    let all = Rows::open(store, Filter::default(), 10, SIZES, false, None);
+    assert_eq!(
+        all.row_data(0).expect("recent").slot,
+        0,
+        "the full list is not pin order"
     );
 }
 

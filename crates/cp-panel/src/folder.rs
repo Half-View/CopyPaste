@@ -69,8 +69,11 @@ pub fn counted_in(path: &std::path::Path) -> Option<usize> {
     Some(seen)
 }
 
-pub fn said_in(meta: Option<&std::collections::HashMap<String, String>>, english: bool) -> String {
-    let say = |es: &'static str, en: &'static str| crate::say::pick_in(english, es, en);
+pub fn said_in(
+    meta: Option<&std::collections::HashMap<String, String>>,
+    tongue: cp_core::tongue::Tongue,
+) -> String {
+    let say = |es: &'static str, en: &'static str, zh: &'static str| tongue.pick(es, en, zh);
     let Some(seen) = meta
         .and_then(|one| one.get(ENTRIES))
         .and_then(|one| one.parse::<usize>().ok())
@@ -78,15 +81,15 @@ pub fn said_in(meta: Option<&std::collections::HashMap<String, String>>, english
         return String::new();
     };
     let what = if seen == 1 {
-        say("elemento", "entry")
+        say("elemento", "entry", "项")
     } else {
-        say("elementos", "entries")
+        say("elementos", "entries", "项")
     };
     if seen >= UP_TO {
-        return if english {
-            format!("more than {seen} {what}")
-        } else {
-            format!("más de {seen} {what}")
+        return match tongue {
+            cp_core::tongue::Tongue::English => format!("more than {seen} {what}"),
+            cp_core::tongue::Tongue::Chinese => format!("超过 {seen} {what}"),
+            cp_core::tongue::Tongue::Spanish => format!("más de {seen} {what}"),
         };
     }
     format!("{seen} {what}")

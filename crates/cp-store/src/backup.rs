@@ -217,6 +217,7 @@ fn carry(source: &Store, into: &Store, row: &crate::Listed, at: i64) -> Result<b
         label: row.label.as_deref(),
         color: row.color,
         pinned: row.pinned,
+        pinned_rank: row.pinned_rank,
         pastes: row.paste_count,
         broken: row.broken_since,
         meta: &meta,

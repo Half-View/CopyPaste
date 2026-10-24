@@ -31,10 +31,13 @@ fn a_config_decides_language_theme_and_hiding_in_one_go() {
     assert_eq!(
         kept,
         Kept {
-            english: true,
+            tongue: cp_core::tongue::Tongue::English,
             theme: cp_config::Theme::Dark,
             hides: false,
+            pinned_only: false,
             look: Look::default(),
+            panel_width: f32::from(cp_config::PANEL_WIDTH),
+            panel_height: f32::from(cp_config::PANEL_HEIGHT),
         }
     );
     assert!(
@@ -42,7 +45,7 @@ fn a_config_decides_language_theme_and_hiding_in_one_go() {
         "a chosen dark stays dark on a light system"
     );
     let kept = resolve(Some(&config(Some("es-CL"), cp_config::Theme::Light, true)));
-    assert!(!kept.english);
+    assert_eq!(kept.tongue, cp_core::tongue::Tongue::Spanish);
     assert!(
         kept.light(false),
         "a chosen light stays light on a dark system"
@@ -55,13 +58,16 @@ fn the_shelf_hands_out_what_was_last_set_across_clones() {
     let one = Shelf::new(resolve(None));
     let other = one.clone();
     let wanted = Kept {
-        english: true,
+        tongue: cp_core::tongue::Tongue::English,
         theme: cp_config::Theme::Light,
         hides: false,
+        pinned_only: false,
         look: Look {
             accent: cp_config::Accent::Rose,
             ..Look::default()
         },
+        panel_width: f32::from(cp_config::PANEL_WIDTH),
+        panel_height: f32::from(cp_config::PANEL_HEIGHT),
     };
     other.set(wanted);
     assert_eq!(one.get(), wanted);
@@ -81,6 +87,61 @@ fn renewing_reads_what_the_settings_say_now() {
 #[test]
 fn with_nowhere_to_read_from_the_defaults_rule() {
     assert_eq!(read_from(None), resolve(None));
+}
+
+#[test]
+fn the_pinned_filter_is_off_until_the_settings_say_otherwise() {
+    assert!(!resolve(None).pinned_only);
+    assert!(
+        !resolve(Some(&cp_config::Config::default())).pinned_only,
+        "a fresh install shows everything"
+    );
+    let asked = cp_config::Config {
+        pinned_only: true,
+        ..cp_config::Config::default()
+    };
+    assert!(resolve(Some(&asked)).pinned_only);
+}
+
+#[test]
+fn remembering_the_pinned_filter_outlives_the_shelf_it_was_set_on() {
+    let dir = tempfile::tempdir().expect("dir");
+    let shelf = Shelf::new(resolve(None));
+    cp_config::write(&cp_config::at(dir.path()), &cp_config::Config::default()).expect("written");
+
+    shelf.remember_pinned_in(Some(dir.path()), true);
+    assert!(shelf.get().pinned_only, "the shelf answers right away");
+    assert!(
+        read_from(Some(dir.path())).pinned_only,
+        "and a shelf that knows nothing reads it back from disk"
+    );
+
+    shelf.remember_pinned_in(Some(dir.path()), false);
+    assert!(!shelf.get().pinned_only);
+    assert!(!read_from(Some(dir.path())).pinned_only);
+}
+
+#[test]
+fn remembering_the_pinned_filter_leaves_the_other_settings_alone() {
+    let dir = tempfile::tempdir().expect("dir");
+    let written = config(Some("es-CL"), cp_config::Theme::Dark, false);
+    cp_config::write(&cp_config::at(dir.path()), &written).expect("written");
+    Shelf::new(resolve(None)).remember_pinned_in(Some(dir.path()), true);
+    let landed = cp_config::read(&cp_config::at(dir.path())).expect("reads");
+    assert_eq!(
+        landed,
+        cp_config::Config {
+            pinned_only: true,
+            ..written
+        }
+    );
+}
+
+#[test]
+fn with_nowhere_to_write_to_the_pinned_filter_still_holds_in_memory() {
+    let shelf = Shelf::new(resolve(None));
+    shelf.remember_pinned_in(None, true);
+    assert!(shelf.get().pinned_only);
 }
 
 #[test]

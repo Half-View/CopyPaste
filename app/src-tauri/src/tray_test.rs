@@ -1,4 +1,5 @@
-use super::{spanish, worded};
+use super::{lock_said, tongue, worded};
+use cp_core::tongue::Tongue;
 use tauri::image::Image;
 
 const WINDOWS: &[u8] = include_bytes!("../icons/tray/windows-32.png");
@@ -29,15 +30,19 @@ fn the_bar_icon_on_macos_is_pale_because_the_system_paints_it_itself() {
 }
 
 #[test]
-fn only_a_locale_that_starts_with_es_gets_spanish() {
-    assert!(!spanish(Some("en")));
-    assert!(!spanish(Some("en-GB")));
-    assert!(spanish(Some("es")));
-    assert!(spanish(Some("es-CL")));
-    assert!(spanish(Some("ES-mx")));
-    assert!(!spanish(Some("pt-BR")));
-    assert!(!spanish(Some("fr")));
-    assert!(!spanish(Some("de-DE")));
+fn a_locale_picks_its_tongue() {
+    assert_eq!(tongue(Some("en")), Tongue::English);
+    assert_eq!(tongue(Some("en-GB")), Tongue::English);
+    assert_eq!(tongue(Some("es")), Tongue::Spanish);
+    assert_eq!(tongue(Some("es-CL")), Tongue::Spanish);
+    assert_eq!(tongue(Some("ES-mx")), Tongue::Spanish);
+    assert_eq!(tongue(Some("pt-BR")), Tongue::English);
+    assert_eq!(tongue(Some("fr")), Tongue::English);
+    assert_eq!(tongue(Some("de-DE")), Tongue::English);
+    assert_eq!(tongue(Some("zh")), Tongue::Chinese);
+    assert_eq!(tongue(Some("zh-CN")), Tongue::Chinese);
+    assert_eq!(tongue(Some("zh-Hans")), Tongue::Chinese);
+    assert_eq!(tongue(Some("ZH-tw")), Tongue::Chinese);
 }
 
 #[test]
@@ -49,32 +54,72 @@ fn the_windows_icon_is_dark_enough_for_a_light_bar() {
 
 #[test]
 fn the_words_come_in_the_order_the_menu_was_built() {
-    for spanish in [true, false] {
-        let said = worded(spanish);
-        assert_eq!(said.len(), 4, "reword zips these against the live items");
+    for tongue in Tongue::ALL {
+        let said = worded(tongue);
+        assert_eq!(said.len(), 5, "reword zips these against the live items");
+        let panel = if tongue == Tongue::Chinese {
+            "面板"
+        } else {
+            "panel"
+        };
         assert!(
-            said[0].to_lowercase().contains("panel"),
+            said[0].to_lowercase().contains(panel),
             "the first item shows the panel: {}",
             said[0]
         );
-        assert!(
-            said[2].to_lowercase().contains("panel"),
-            "the third item restarts it: {}",
+        assert_eq!(
+            said[2],
+            lock_said(tongue, false, false),
+            "without a live keybag the third item offers to lock: {}",
             said[2]
         );
         assert!(
-            said[3].to_lowercase().contains("copanda"),
-            "the last one leaves: {}",
+            said[3].to_lowercase().contains(panel),
+            "the fourth item restarts it: {}",
             said[3]
+        );
+        assert!(
+            said[4].to_lowercase().contains("copanda"),
+            "the last one leaves: {}",
+            said[4]
         );
     }
 }
 
 #[test]
-fn the_two_tongues_say_different_things_item_by_item() {
-    let es = worded(true);
-    let en = worded(false);
-    for (one, other) in es.iter().zip(en.iter()) {
+fn the_lock_row_asks_to_unlock_only_when_sealed() {
+    for tongue in Tongue::ALL {
+        let open = lock_said(tongue, true, false);
+        let shut = lock_said(tongue, true, true);
+        assert_ne!(open, shut);
+        assert!(
+            !shut.chars().any(char::is_whitespace) || shut.contains('…') || shut.contains("..."),
+            "sealed points at a further step: {shut}"
+        );
+        match tongue {
+            Tongue::Chinese => {
+                assert!(open.contains("锁定"));
+                assert!(shut.contains("解除"));
+            }
+            Tongue::English => {
+                assert!(open.to_lowercase().contains("lock"));
+                assert!(shut.to_lowercase().contains("unlock"));
+            }
+            Tongue::Spanish => {
+                assert!(open.to_lowercase().contains("bloquear"));
+                assert!(shut.to_lowercase().contains("desbloquear"));
+            }
+        }
+    }
+}
+
+#[test]
+fn the_three_tongues_say_different_things_item_by_item() {
+    let es = worded(Tongue::Spanish);
+    let en = worded(Tongue::English);
+    let zh = worded(Tongue::Chinese);
+    for ((one, other), third) in es.iter().zip(en.iter()).zip(zh.iter()) {
         assert_ne!(one, other, "«{one}» was left untranslated");
+        assert_ne!(other, third, "«{other}» was left untranslated");
     }
 }

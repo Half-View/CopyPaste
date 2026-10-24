@@ -1,5 +1,6 @@
 use crate::Panel;
 use slint::ComponentHandle;
+use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 pub const NEXT_FRAME: Duration = Duration::from_millis(16);
@@ -11,7 +12,18 @@ const OUT: Duration = if cfg!(target_os = "macos") {
 pub const SLOW: Duration = Duration::from_millis(100);
 
 thread_local! {
-    static CURTAIN: slint::Timer = slint::Timer::default();
+    // Option so quit can drop the timer while the event loop is still alive,
+    // instead of touching it during thread-local teardown (TLS AccessError on Windows).
+    static CURTAIN: RefCell<Option<slint::Timer>> = RefCell::new(Some(slint::Timer::default()));
+    static SIZING: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn sizing() -> bool {
+    SIZING.with(Cell::get)
+}
+
+pub fn set_sizing(on: bool) {
+    SIZING.with(|held| held.set(on));
 }
 
 pub fn place(panel: &Panel) {
@@ -80,19 +92,75 @@ pub fn rescaled(window: &slint::Window, zoom: f32) -> Option<f32> {
 }
 
 pub fn zoom(panel: &Panel) {
-    use i_slint_backend_winit::WinitWindowAccessor;
     let window = panel.window();
     let theme = panel.global::<crate::Theme>();
-    let Some(wanted) = rescaled(window, theme.get_zoom()) else {
+    let factor = rescaled(window, theme.get_zoom()).unwrap_or_else(|| window.scale_factor());
+    fit(window, &theme, factor);
+}
+
+pub fn resize_to(panel: &Panel, width: f32, height: f32) {
+    let theme = panel.global::<crate::Theme>();
+    let width = width.clamp(
+        f32::from(cp_config::PANEL_WIDTH_MIN),
+        f32::from(cp_config::PANEL_WIDTH_MAX),
+    );
+    let height = height.clamp(
+        f32::from(cp_config::PANEL_HEIGHT_MIN),
+        f32::from(cp_config::PANEL_HEIGHT_MAX),
+    );
+    theme.set_width(width);
+    theme.set_height(height);
+    let window = panel.window();
+    let factor = window.scale_factor();
+    fit(window, &theme, factor);
+    let zoom = f64::from(theme.get_zoom());
+    kept_inside(window, (f64::from(width) * zoom, f64::from(height) * zoom));
+}
+
+pub fn remember_size(panel: &Panel) {
+    let theme = panel.global::<crate::Theme>();
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let width = theme.get_width().round().clamp(
+        f32::from(cp_config::PANEL_WIDTH_MIN),
+        f32::from(cp_config::PANEL_WIDTH_MAX),
+    ) as u16;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let height = theme.get_height().round().clamp(
+        f32::from(cp_config::PANEL_HEIGHT_MIN),
+        f32::from(cp_config::PANEL_HEIGHT_MAX),
+    ) as u16;
+    let Some(dir) = crate::here::data_dir() else {
         return;
     };
-    let side = |logical: f32| (logical * wanted).round().max(1.0) as u32;
+    let path = cp_config::at(&dir);
+    let Ok(mut config) = cp_config::read(&path) else {
+        return;
+    };
+    config.panel_width = (width != cp_config::PANEL_WIDTH).then_some(width);
+    config.panel_height = (height != cp_config::PANEL_HEIGHT).then_some(height);
+    if let Err(why) = cp_config::write(&path, &config) {
+        crate::note::note(&format!("the panel size could not be kept: {why}"));
+    }
+}
+
+fn fit(window: &slint::Window, theme: &crate::Theme<'_>, factor: f32) {
+    use i_slint_backend_winit::WinitWindowAccessor;
+    let side = |logical: f32| (logical * factor).round().max(1.0) as u32;
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let size = slint::PhysicalSize::new(side(theme.get_width()), side(theme.get_height()));
-    let bound = i_slint_backend_winit::winit::dpi::PhysicalSize::new(size.width, size.height);
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let min = i_slint_backend_winit::winit::dpi::PhysicalSize::new(
+        side(f32::from(cp_config::PANEL_WIDTH_MIN)),
+        side(f32::from(cp_config::PANEL_HEIGHT_MIN)),
+    );
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let max = i_slint_backend_winit::winit::dpi::PhysicalSize::new(
+        side(f32::from(cp_config::PANEL_WIDTH_MAX)),
+        side(f32::from(cp_config::PANEL_HEIGHT_MAX)),
+    );
     window.with_winit_window(|winit| {
-        winit.set_min_inner_size(Some(bound));
-        winit.set_max_inner_size(Some(bound));
+        winit.set_min_inner_size(Some(min));
+        winit.set_max_inner_size(Some(max));
     });
     window.set_size(size);
 }
@@ -108,11 +176,41 @@ pub fn nudge(panel: &Panel, dx: f32, dy: f32) {
     ));
 }
 
+fn with_curtain(f: impl FnOnce(&slint::Timer)) {
+    CURTAIN.with(|slot| {
+        if let Some(timer) = slot.borrow().as_ref() {
+            f(timer);
+        }
+    });
+}
+
+fn drop_curtain() {
+    CURTAIN.with(|slot| {
+        if let Some(timer) = slot.borrow_mut().take() {
+            timer.stop();
+            drop(timer);
+        }
+    });
+}
+
+/// Stop fade timers and hide now, before the event loop is asked to quit.
+pub fn prepare_to_leave(ui: &Panel) {
+    drop_curtain();
+    ui.set_sheet_open(false);
+    ui.set_shown(0.0);
+    let _ = ui.hide();
+}
+
+/// Drop the curtain timer while the process is still fully alive.
+pub fn dispose_curtain() {
+    drop_curtain();
+}
+
 pub fn appear(ui: &Panel) {
     crate::note::tell("shown");
     ui.set_shown(0.0);
     let weak = ui.as_weak();
-    CURTAIN.with(|timer| {
+    with_curtain(|timer| {
         timer.stop();
         timer.start(slint::TimerMode::SingleShot, NEXT_FRAME, move || {
             if let Some(ui) = weak.upgrade() {
@@ -123,21 +221,28 @@ pub fn appear(ui: &Panel) {
 }
 
 pub fn vanish(ui: &Panel) {
+    if sizing() {
+        return;
+    }
     ui.set_sheet_open(false);
     ui.set_shown(0.0);
     let weak = ui.as_weak();
-    CURTAIN.with(|timer| {
+    let mut delayed = false;
+    with_curtain(|timer| {
         timer.stop();
         if OUT.is_zero() {
-            let _ = ui.hide();
             return;
         }
+        delayed = true;
         timer.start(slint::TimerMode::SingleShot, OUT, move || {
             if let Some(ui) = weak.upgrade() {
                 let _ = ui.hide();
             }
         });
     });
+    if !delayed {
+        let _ = ui.hide();
+    }
 }
 
 pub fn leave_when_left(panel: &Panel, hides: impl Fn() -> bool + 'static) {
@@ -156,6 +261,7 @@ pub fn leave_when_left(panel: &Panel, hides: impl Fn() -> bool + 'static) {
         if let WindowEvent::Focused(false) = event
             && let Some(ui) = weak.upgrade()
             && ui.window().is_visible()
+            && !sizing()
             && hides()
         {
             let later = ui.as_weak();
